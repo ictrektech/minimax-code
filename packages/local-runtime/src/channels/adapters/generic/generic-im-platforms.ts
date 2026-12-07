@@ -605,7 +605,8 @@ const WHATSAPP: GenericImSpec = {
     const body = record(raw);
     const entries = Array.isArray(body.entry) ? body.entry : [];
     for (const entry of entries) {
-      const changes = Array.isArray(record(entry).changes) ? record(entry).changes : [];
+      const rawChanges = record(entry).changes;
+      const changes = Array.isArray(rawChanges) ? rawChanges : [];
       for (const change of changes) {
         const value = record(record(change).value);
         const messages = Array.isArray(value.messages) ? value.messages : [];

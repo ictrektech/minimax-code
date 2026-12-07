@@ -5,6 +5,7 @@ import type { TelegramPlatformAdapter } from '../channels/adapters/telegram/tele
 import { wechatClientId, type LocalWeChatBindingRecord } from '../channels/wechat.js';
 import type { LocalWeChatChannelAdapter } from '../channels/adapters/wechat/wechat-adapter.js';
 import { imLogger as logger } from '../common/im-logger.js';
+import type { ChannelPlatform } from '../channels/route-api.js';
 
 /** Records of one platform, or the load error kept for its own restore pass. */
 export interface LoadedPlatformRecords<TRecord> {
@@ -45,7 +46,7 @@ export interface ChannelRestorePolicy {
    * on a missing key, so it doubles as loser cleanup for a record that was
    * enabled earlier in this process's lifetime.
    */
-  unregisterDisabled(platform: 'feishu' | 'telegram' | 'wechat', clientName: string): void;
+  unregisterDisabled(platform: ChannelPlatform, clientName: string): void;
 }
 
 /**

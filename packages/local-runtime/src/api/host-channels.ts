@@ -2193,7 +2193,7 @@ export function createChannelApis(input: {
  * passing the prefixed clientName would double-prefix and miss the record.
  */
 function agentNameFromClientName(
-  platform: "feishu" | "telegram" | "wechat",
+  platform: ChannelPlatform,
   clientName: string,
   fallbackAgentName: string,
 ): string {
@@ -2202,7 +2202,9 @@ function agentNameFromClientName(
       ? "telegram:"
       : platform === "wechat"
         ? "wechat:"
-        : "";
+        : platform === "feishu"
+          ? ""
+          : `${platform}:`;
   const name =
     prefix && clientName.startsWith(prefix)
       ? clientName.slice(prefix.length)

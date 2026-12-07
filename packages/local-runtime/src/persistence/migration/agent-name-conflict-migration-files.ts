@@ -5,6 +5,7 @@ import path from 'node:path';
 import yaml from 'js-yaml';
 
 import { buildLocalChannelBindingKey } from '../../channels/channel-inbound-utils.js';
+import type { ChannelPlatform } from '../../channels/route-api.js';
 import type { DatabaseLike } from '../db.js';
 import type { AgentNameMapping } from './agent-name-conflict-migration-manifest.js';
 
@@ -256,7 +257,7 @@ function rewriteChannelBindingsFile(
       continue;
     }
     const rebuiltKey = buildLocalChannelBindingKey({
-      platform: platform as 'feishu' | 'telegram' | 'wechat',
+      platform: platform as ChannelPlatform,
       clientName,
       chatId,
       senderId,
