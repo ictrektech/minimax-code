@@ -2,6 +2,11 @@ import { feishuClientId, type LocalFeishuChannelStore } from './feishu.js';
 import { telegramClientId, type LocalTelegramChannelStore } from './telegram.js';
 import { wechatClientId, type LocalWeChatChannelStore } from './wechat.js';
 import type { ChannelPlatform } from './route-api.js';
+import {
+  genericImClientId,
+  type GenericImPlatform,
+} from './adapters/generic/generic-im-platforms.js';
+import type { GenericImChannelStore } from './adapters/generic/generic-im-store.js';
 
 /**
  * One family record as the reconciler sees it — deliberately free of any
@@ -50,6 +55,8 @@ export interface PrimaryFamilyPlatformStores {
   readonly feishu: LocalFeishuChannelStore;
   readonly telegram: LocalTelegramChannelStore;
   readonly wechat: LocalWeChatChannelStore;
+  /** Credential store shared by the generic IM platforms. */
+  readonly generic?: GenericImChannelStore;
 }
 
 /** Build the three platform ports over the host's live stores. */
@@ -121,6 +128,61 @@ export function createPrimaryFamilyPlatformPorts(
       deleteCredential: (agentName) =>
         stores.wechat.unbind(agentName, { suppressFamilyMutation: true }),
     },
+    dingtalk: genericPort(stores, 'dingtalk'),
+    wecom: genericPort(stores, 'wecom'),
+    qq: genericPort(stores, 'qq'),
+    slack: genericPort(stores, 'slack'),
+    discord: genericPort(stores, 'discord'),
+    whatsapp: genericPort(stores, 'whatsapp'),
+  };
+}
+
+/**
+ * One port over the shared generic credential store. The generic
+ * platforms have no transport of their own, so every operation is a
+ * store read or write.
+ */
+function genericPort(
+  stores: PrimaryFamilyPlatformStores,
+  platform: GenericImPlatform,
+): PrimaryFamilyPlatformPort {
+  const store = stores.generic;
+  const clientId = (agentName: string) => genericImClientId(platform, agentName);
+  const view = (record: {
+    agentName: string;
+    clientId: string;
+    enabled: boolean;
+    updatedAt: number;
+    identity?: string;
+  }): PrimaryFamilyRecordView => ({
+    agentName: record.agentName,
+    clientId: record.clientId,
+    enabled: record.enabled,
+    updatedAt: record.updatedAt,
+    ...(record.identity ? { identity: record.identity } : {}),
+  });
+  return {
+    platform,
+    clientId,
+    list: async () =>
+      store ? (await store.list(platform)).map(view) : [],
+    cloneCredential: async (input) => {
+      if (!store) return undefined;
+      const cloned = await store.cloneBindingForAgent({
+        fromAgentName: input.fromAgentName,
+        toAgentName: input.toAgentName,
+        platform,
+        enabled: input.enabled,
+      });
+      return cloned ? view(cloned) : undefined;
+    },
+    setEnabled: async (agentName, enabled) => {
+      if (!store) return undefined;
+      const updated = await store.setEnabled(platform, agentName, enabled);
+      return updated ? view(updated) : undefined;
+    },
+    deleteCredential: async (agentName) =>
+      store ? store.unbind(platform, agentName) : false,
   };
 }
 

@@ -36,9 +36,45 @@ const TELEGRAM_FORMAT: ResponseFormatHint = {
   ],
 };
 
+/** Plain-text platforms: no markup, keep messages short. */
+const PLAIN_FORMAT: ResponseFormatHint = {
+  text_markup: 'plain_text',
+  rules: [
+    'The platform renders plain text only.',
+    'Do not use markdown formatting, tables or images.',
+    'Keep messages concise — long messages are hard to read in chat.',
+  ],
+};
+
+/** Slack renders mrkdwn: bold, italics, links and code blocks. */
+const SLACK_FORMAT: ResponseFormatHint = {
+  text_markup: 'slack_mrkdwn',
+  rules: [
+    'Use Slack mrkdwn: *bold*, _italic_, `code`, <https://example.com|links>.',
+    'Mention a user with <@U123> and a channel with <#C123>.',
+    'Keep messages under 4000 characters.',
+  ],
+};
+
+/** Discord renders a limited markdown subset. */
+const DISCORD_FORMAT: ResponseFormatHint = {
+  text_markup: 'discord_markdown',
+  rules: [
+    'Use Discord markdown: **bold**, *italic*, `code`, > quote.',
+    'Discord does not render tables or arbitrary HTML.',
+    'Keep messages under 2000 characters.',
+  ],
+};
+
 const FORMAT_HINTS: Partial<Record<ChannelPlatform, ResponseFormatHint>> = {
   feishu: FEISHU_FORMAT,
   telegram: TELEGRAM_FORMAT,
+  slack: SLACK_FORMAT,
+  discord: DISCORD_FORMAT,
+  dingtalk: PLAIN_FORMAT,
+  wecom: PLAIN_FORMAT,
+  qq: PLAIN_FORMAT,
+  whatsapp: PLAIN_FORMAT,
 };
 
 /**

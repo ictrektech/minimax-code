@@ -62,9 +62,12 @@ RUN pnpm build
 # The runtime image only needs the CLI's external modules, not the whole
 # development tree. A second install with the same lockfile produces exactly
 # that closure; it is done here so the runtime stage never needs a compiler.
+# patches/ has to travel with the manifests: the root package.json declares a
+# patched dependency and pnpm reads the patch file while it installs.
+FROM builder AS runtime-deps
 RUN mkdir -p /deps \
  && cp package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc /deps/ \
- && cp -R packages third_party /deps/ \
+ && cp -R packages third_party patches /deps/ \
  && cd /deps \
  && pnpm install --frozen-lockfile --prod --registry="${NPM_REGISTRY}"
 
@@ -103,9 +106,9 @@ RUN if [ -n "${APT_MIRROR}" ]; then \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /build/dist/ /app/dist/
-COPY --from=builder /deps/node_modules/ /app/node_modules/
-COPY --from=builder /deps/packages/ /app/packages/
-COPY --from=builder /deps/third_party/ /app/third_party/
+COPY --from=runtime-deps /deps/node_modules/ /app/node_modules/
+COPY --from=runtime-deps /deps/packages/ /app/packages/
+COPY --from=runtime-deps /deps/third_party/ /app/third_party/
 COPY vos/ /app/vos/
 
 RUN chmod 0755 /app/dist/cli.js

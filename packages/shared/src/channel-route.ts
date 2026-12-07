@@ -5,7 +5,17 @@
  * Route rules are stored in <dataDir>/channel-routes.yaml.
  */
 
-export type ChannelPlatform = 'feishu' | 'telegram' | 'wechat';
+export type ChannelPlatform =
+  | 'feishu'
+  | 'telegram'
+  | 'wechat'
+  // Generic IM platforms: one shared adapter, one spec per platform.
+  | 'dingtalk'
+  | 'wecom'
+  | 'qq'
+  | 'slack'
+  | 'discord'
+  | 'whatsapp';
 
 /**
  * Session strategy determines how incoming channel messages are mapped to sessions.

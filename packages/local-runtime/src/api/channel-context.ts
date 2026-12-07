@@ -16,7 +16,21 @@ export function channelContextFromMessageContext(
   };
 }
 
+const SUPPORTED_CHANNEL_PLATFORMS = new Set<string>([
+  'feishu',
+  'telegram',
+  'wechat',
+  'dingtalk',
+  'wecom',
+  'qq',
+  'slack',
+  'discord',
+  'whatsapp',
+]);
+
 function parseChannelPlatform(platform: string): LocalChannelContext['platform'] {
-  if (platform === 'feishu' || platform === 'telegram' || platform === 'wechat') return platform;
+  if (SUPPORTED_CHANNEL_PLATFORMS.has(platform)) {
+    return platform as LocalChannelContext['platform'];
+  }
   throw new Error(`Unsupported questionnaire channel platform: ${platform}`);
 }
