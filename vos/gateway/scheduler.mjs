@@ -29,6 +29,36 @@ function normalizeModel(entry) {
   };
 }
 
+/** The endpoints that can carry a chat turn. */
+const CHAT_ENDPOINTS = new Set([
+  'chat_completions',
+  'chat/completions',
+  'completions',
+  'responses',
+  'messages',
+]);
+
+/**
+ * Whether one catalog entry can serve a chat turn.
+ *
+ * The V-Scheduler catalog holds every model the account added: image
+ * generation, embedding, speech and rerank entries sit next to the chat
+ * models. A coding assistant can only talk to the models that expose a chat
+ * endpoint, so the others never reach the picker. An entry without an
+ * endpoint list falls back to its capabilities.
+ *
+ * @param {{ endpoints: unknown, capabilities: unknown }} model
+ * @returns {boolean}
+ */
+function isChatModel(model) {
+  const endpoints = Array.isArray(model.endpoints) ? model.endpoints : [];
+  if (endpoints.length > 0) {
+    return endpoints.some((endpoint) => CHAT_ENDPOINTS.has(String(endpoint)));
+  }
+  const capabilities = Array.isArray(model.capabilities) ? model.capabilities : [];
+  return capabilities.includes('chat');
+}
+
 export async function listModels(token) {
   const url = config.schedulerBaseUrl.replace(/\/+$/, '') + '/api/v1/models';
   let response;
@@ -58,10 +88,11 @@ export async function listModels(token) {
     const model = normalizeModel(entry);
     if (!model || seen.has(model.id)) continue;
     seen.add(model.id);
+    if (!isChatModel(model)) continue;
     models.push(model);
   }
   if (models.length === 0) {
-    logger.warn('V-Scheduler returned an empty catalog', { count: entries.length });
+    logger.warn('V-Scheduler returned no chat-capable model', { count: entries.length });
   }
   return models;
 }
