@@ -32,6 +32,16 @@ x-minimax-code-base: &minimax-code-base
     - "traefik.http.routers.minimax-code-app.service=minimax-code"
     - "traefik.http.routers.minimax-code-app.middlewares=minimax-code-strip"
     - "traefik.http.middlewares.minimax-code-strip.stripprefix.prefixes=/app/com.ictrek.minimax-code"
+    # A direct visit to the application path must land on the VOS shell's
+    # hash route instead of the bare application URL. Only a document
+    # request is redirected: the embedded page is fetched as an iframe and
+    # must keep reaching the service.
+    - 'traefik.http.routers.minimax-code-top-open.rule=(Path(`/app/com.ictrek.minimax-code`) || Path(`/app/com.ictrek.minimax-code/`)) && HeaderRegexp(`Sec-Fetch-Dest`, `document`)'
+    - "traefik.http.routers.minimax-code-top-open.priority=1000"
+    - "traefik.http.routers.minimax-code-top-open.service=minimax-code"
+    - "traefik.http.routers.minimax-code-top-open.middlewares=minimax-code-redirect"
+    - 'traefik.http.middlewares.minimax-code-redirect.redirectregex.regex=^(https?://[^/]+)/app/com\.ictrek\.minimax-code/?(?:\?.*)?$'
+    - 'traefik.http.middlewares.minimax-code-redirect.redirectregex.replacement=$${1}${ROUTER_HASH_PATH:-/#/app/app-drawer/com.ictrek.minimax-code/minimax-code}'
     # The control namespace must stay reachable before the browser holds a
     # session: the very first request is the VOS token exchange.
     - "traefik.http.routers.minimax-code-control.entrypoints=web,web-internal"
