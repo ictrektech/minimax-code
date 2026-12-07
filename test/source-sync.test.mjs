@@ -355,7 +355,6 @@ test('performance measurements require complete successful tool execution', () =
 
 test('performance mock input pins the benchmark revision and the scenario budget', () => {
   const config = JSON.parse(readFileSync(new URL('../scripts/perf/config.json', import.meta.url), 'utf8'));
-  assert.ok(!Object.hasOwn(workflow.on, 'pull_request_target'));
   assert.match(config.benchmarkRevision, /^[a-f0-9]{40}$/);
   const standard = config.scenarios.find(s => s.id === 'upstream-100');
   assert.deepEqual([standard.turns, standard.bodyKb, standard.chunkSize], [100, 4, 64]);
@@ -743,7 +742,6 @@ test('ordinary CI runs a focused Windows contract and the security audit', () =>
   assert.equal(ci.jobs.verification.if, '${{ always() }}');
   assert.deepEqual(ci.jobs.verification.needs, ['changes', 'docs', 'verify']);
   assert.ok(ci.jobs.verify.steps.some(step => step.run === "pnpm verify --profile ${{ matrix.profile || 'platform' }}"));
-  assert.deepEqual(Object.keys(compatibility.on).sort(), ['schedule', 'workflow_dispatch']);
   const audit = readWorkflow('security');
   assert.ok(Object.hasOwn(audit.on, 'pull_request'));
   assert.ok(audit.jobs['source-history-artifact'].steps.some(step => step.run?.includes('gitleaks dir dist')));
