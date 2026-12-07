@@ -70,7 +70,17 @@ export interface ChannelRoutePreviewContext {
 const ROUTES_FILENAME = 'channel-routes.yaml';
 const RULE_ID_REGEX = /^[a-z0-9-]+$/u;
 const AGENT_ID_REGEX = /^[a-z0-9-]+$/u;
-const VALID_PLATFORMS: ChannelPlatform[] = ['feishu', 'telegram', 'wechat'];
+const VALID_PLATFORMS: ChannelPlatform[] = [
+  'feishu',
+  'telegram',
+  'wechat',
+  'dingtalk',
+  'wecom',
+  'qq',
+  'slack',
+  'discord',
+  'whatsapp',
+];
 const VALID_STRATEGIES: SessionStrategy[] = [
   'root',
   'main',
@@ -608,6 +618,12 @@ function defaultConfig(defaultAgentName: string): ChannelRouteConfig {
       feishu: { ...target },
       telegram: { ...target },
       wechat: { ...target },
+      dingtalk: { ...target },
+      wecom: { ...target },
+      qq: { ...target },
+      slack: { ...target },
+      discord: { ...target },
+      whatsapp: { ...target },
     },
   };
 }

@@ -3,6 +3,8 @@ import { dirname, join } from 'node:path';
 
 import yaml from 'js-yaml';
 
+import type { ChannelPlatform } from './route-api.js';
+
 /**
  * Per-client channel owner record persisted to `<dataDir>/channel-owner.yaml`.
  *
@@ -51,7 +53,7 @@ export type ChannelAccessOwnerDecision = 'allow' | 'deny';
  */
 export function imGatewayInboundClientName(
   agentName: string,
-  platform: 'feishu' | 'telegram' | 'wechat',
+  platform: ChannelPlatform,
 ): string {
   return `${agentName.trim() || 'mavis'}:${platform}`;
 }
@@ -71,7 +73,7 @@ export function imGatewayInboundClientName(
 export async function clearOwnerAllConventions(
   ownerStore: LocalChannelOwnerStore,
   agentName: string,
-  platform: 'feishu' | 'telegram' | 'wechat',
+  platform: ChannelPlatform,
   primaryClientId: string,
 ): Promise<number> {
   const keys = new Set<string>([primaryClientId, imGatewayInboundClientName(agentName, platform)]);

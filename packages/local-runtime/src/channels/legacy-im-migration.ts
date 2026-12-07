@@ -101,6 +101,12 @@ const PLATFORM_SESSION_TITLE: Record<ChannelPlatform, string> = {
   feishu: 'Feishu',
   telegram: 'Telegram',
   wechat: 'WeChat',
+  dingtalk: 'DingTalk',
+  wecom: 'WeCom',
+  qq: 'QQ',
+  slack: 'Slack',
+  discord: 'Discord',
+  whatsapp: 'WhatsApp',
 };
 
 function emptyResult(): LegacyImPlatformResult {

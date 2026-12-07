@@ -42,6 +42,13 @@ import {
 } from './default-channel-binding.js';
 import { dispatchTelegramAdapterRoute } from './adapters/telegram/telegram-adapter-routes.js';
 import { dispatchWeChatAdapterRoute } from './adapters/wechat/wechat-adapter-routes.js';
+import { dispatchGenericImRoute } from './adapters/generic/generic-im-routes.js';
+import { GenericImPlatformAdapter } from './adapters/generic/generic-im-adapter.js';
+import {
+  genericImClientId,
+  genericImSpec,
+} from './adapters/generic/generic-im-platforms.js';
+import { GenericImChannelStore } from './adapters/generic/generic-im-store.js';
 import {
   buildLocalChannelInboundRequestId,
   buildLocalChannelInboundRequestKey,
@@ -902,6 +909,12 @@ export class LocalChannelBridgeInfra {
    * fresh empty registry when `options.adapterRegistry` is omitted.
    */
   readonly adapterRegistry: LocalChannelAdapterRegistry;
+  /**
+   * Credential store for the generic IM platforms (DingTalk, WeCom, QQ,
+   * Slack, Discord, WhatsApp). The infra owns it because the store is
+   * the only state these platforms have.
+   */
+  readonly genericImStore: GenericImChannelStore;
   readonly rootlessEnabled: boolean;
   /**
    * Optional Access Control store. Exposed as a public field so the
@@ -957,6 +970,7 @@ export class LocalChannelBridgeInfra {
     );
     this.eventDedupCache = options.eventDedupCache ?? new Map<string, number>();
     this.adapterRegistry = options.adapterRegistry ?? new LocalChannelAdapterRegistry();
+    this.genericImStore = new GenericImChannelStore(options.dataDir, options.nowMs);
     this.accessControlStore = options.accessControlStore;
     this.accessControlDenyReply = options.accessControlDenyReply;
     this.rootlessEnabled = Boolean(options.rootlessV2);
@@ -1813,6 +1827,36 @@ export async function routeLocalChannelBridgeInfraApi(input: {
   // platform webhook ingress. Inbound dispatch threads the runner
   // when one is wired so the new `/telegram/inbound` endpoint exercises
   // the same `runner.dispatchInbound` flow legacy webhooks use.
+  // Generic IM platforms (DingTalk, WeCom, QQ, Slack, Discord, WhatsApp)
+  // share one adapter implementation whose only state is the credential
+  // store. The bridge therefore materializes the adapter on demand
+  // instead of asking the host to register one platform at a time.
+  const genericResponse = await dispatchGenericImRoute({
+    method: input.method,
+    path: joined,
+    request: input.request,
+    registry: input.infra.adapterRegistry,
+    store: input.infra.genericImStore,
+    dispatcher: input.runner
+      ? { dispatchInbound: (dispatch) => input.runner!.dispatchInbound(dispatch) }
+      : undefined,
+    ensureAdapter: async (platform, agentName) => {
+      const clientName = genericImClientId(platform, agentName);
+      const existing = input.infra.adapterRegistry.get(platform, clientName);
+      if (existing) return existing;
+      const spec = genericImSpec(platform);
+      if (!spec) return undefined;
+      const adapter = new GenericImPlatformAdapter({
+        spec,
+        store: input.infra.genericImStore,
+        defaultAgentName: agentName,
+        clientName,
+      });
+      input.infra.adapterRegistry.register(adapter);
+      return adapter;
+    },
+  });
+  if (genericResponse) return genericResponse;
   const adapterResponse = await dispatchTelegramAdapterRoute({
     method: input.method,
     path: joined,

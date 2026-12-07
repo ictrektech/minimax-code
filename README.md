@@ -288,6 +288,10 @@ English is the primary documentation language. The [Chinese README](README_ZH.md
 
 For now, code and documentation pull requests are accepted only from repository collaborators. If you are not a collaborator but have an idea or proposal, please [open an issue](https://github.com/MiniMax-AI/minimax-code/issues/new/choose) so we can discuss it. Remove secrets, account details, and private project content from reports.
 
+## VOS app
+
+Open MiniMax Code from the VOS App Drawer and select a model from your V-Scheduler catalog. **Workspace files** lets you browse project folders, reuse files in messages and download deliverables. **Bunny** lets you review a proposed plan and run independent tasks in the background. The app’s **Settings → API documentation** includes the Workbench and Bunny guide in the current interface language. See the [VOS app guide](ictrek.app/src/README.en.md) for operating steps.
+
 ## Desktop app and support
 
 <a href="https://agent.minimax.io/download" title="Download MiniMax Code">

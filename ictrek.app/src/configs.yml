@@ -1,0 +1,70 @@
+configs:
+  - name: VOS_OIDC_USERINFO_URL
+    type: string
+    title:
+      zh-CN: VOS OIDC 用户信息地址
+      en: VOS OIDC Userinfo URL
+    description:
+      zh-CN: 网关校验 VOS access token 使用的 /v1000/oauth2/userinfo 地址。默认适配 VOS backend host 网络，一般不改。
+      en: Reachable /v1000/oauth2/userinfo endpoint used to verify VOS access tokens. The default matches the VOS backend host network.
+    default: http://172.17.0.1:8105/v1000/oauth2/userinfo
+
+  - name: VOS_SCHEDULER_BASE_URL
+    type: string
+    title:
+      zh-CN: V-Scheduler 网关地址
+      en: V-Scheduler gateway base URL
+    description:
+      zh-CN: 模型目录与推理网关的基地址。容器内默认走 vos_default 网络的服务别名。
+      en: Base URL of the model catalog and inference gateway. Defaults to the service alias on the vos_default network.
+    default: http://v-scheduler:8080
+
+  - name: MINIMAX_CODE_LOCALE
+    type: string
+    title:
+      zh-CN: 界面语言
+      en: Interface language
+    description:
+      zh-CN: follow-vos 跟随 VOS 平台语言；zh 固定简体中文；en 固定英文。单个用户可在界面设置中覆盖。
+      en: follow-vos follows the VOS platform language; zh pins Simplified Chinese; en pins English. Each user can override it in the interface.
+    default: follow-vos
+
+  - name: MINIMAX_CODE_PERMISSION_MODE
+    type: string
+    title:
+      zh-CN: 工具权限模式
+      en: Tool permission mode
+    description:
+      zh-CN: smart 由代理自动判定；full 全部放行；off 禁止全部工具调用。
+      en: smart lets the agent decide; full allows everything; off blocks all tool calls.
+    default: smart
+
+  - name: SESSION_TTL_MS
+    type: integer
+    title:
+      zh-CN: 会话有效期（毫秒）
+      en: Session TTL (ms)
+    description:
+      zh-CN: 网关会话与临时凭据的有效期。到期后浏览器静默重新换取 VOS token，用户无感。默认 12 小时。
+      en: Lifetime of the gateway session and its temporary credentials. The browser silently re-exchanges the VOS token on expiry. Defaults to 12 hours.
+    default: 43200000
+
+  - name: MINIMAX_CODE_MEM_LIMIT
+    type: string
+    title:
+      zh-CN: 容器内存上限
+      en: Container memory limit
+    description:
+      zh-CN: 整个 MiniMax Code 容器的内存上限，需要覆盖所有在线用户的运行时与工作区。
+      en: Memory limit for the whole MiniMax Code container, shared by every online user runtime and workspace.
+    default: 8g
+
+  - name: MINIMAX_CODE_CPU_LIMIT
+    type: integer
+    title:
+      zh-CN: 容器 CPU 上限
+      en: Container CPU limit
+    description:
+      zh-CN: 整个容器的 CPU 核数上限。
+      en: CPU cores available to the whole container.
+    default: 4

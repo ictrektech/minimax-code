@@ -1,0 +1,70 @@
+id: com.ictrek.minimax-code
+name:
+  zh-CN: MiniMax Code
+  en: MiniMax Code
+description:
+  zh-CN: VOS 上的 AI 编程助手。模型直接取自当前 VOS 账户在 V-Scheduler 中已添加的模型，无需登录 MiniMax 账号；会话、工作区与产物按用户隔离保存在应用私有存储中。
+  en: AI coding assistant on VOS. Models come from the ones this VOS account already added in V-Scheduler, with no MiniMax sign-in; sessions, workspaces and artifacts stay isolated per user in private app storage.
+version: __APP_VERSION__
+author: ictrek
+category: [developer, ai]
+icon: icon.png
+arch: [amd64, arm64]
+
+platform:
+  version: ">=3.0.0"
+
+# V-Scheduler provides the model catalog and the OpenAI-compatible inference
+# gateway. It is optional: the app still starts and explains itself when the
+# dependency is absent, so the user can install it from the app store first.
+dependencies:
+  apps:
+    - id: com.ictrek.v-scheduler
+      version: latest
+      optional: true
+
+# The UI runs inside the VOS shell, which exposes window.vos_platform.api.v1000.oauth2
+# to run the PKCE flow. The resulting VOS access token identifies the user for
+# both the model catalog and the inference gateway.
+oauth2:
+  client:
+    id: com.ictrek.minimax-code
+    client_type: public
+    redirect_uris:
+      - https://app.vos-platform.internal/callback
+    grant_types: [authorization_code, refresh_token]
+    response_types: [code]
+    scopes: [openid, profile, email]
+    pkce_required: true
+    token_endpoint_auth_method: none
+    access_token_ttl: 3600
+    refresh_token_ttl: 1209600
+
+profiles:
+  - name: amd-cpu
+    title:
+      zh-CN: AMD64（x86-64）
+      en: AMD64 (x86-64)
+    description:
+      zh-CN: 适用于 AMD64（x86-64）设备，无需 GPU。
+      en: For AMD64 (x86-64) devices. No GPU required.
+    caps:
+      arch: amd64
+    conflicts: [arm-cpu]
+  - name: arm-cpu
+    title:
+      zh-CN: ARM64（64 位 ARM）
+      en: ARM64 (64-bit ARM)
+    description:
+      zh-CN: 适用于 ARM64（64 位 ARM）设备，无需 GPU。
+      en: For ARM64 (64-bit ARM) devices. No GPU required.
+    caps:
+      arch: arm64
+    conflicts: [amd-cpu]
+
+require-profiles: true
+
+storage:
+  directories:
+    - path: data
+      mode: "0700"
