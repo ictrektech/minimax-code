@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>MiniMax Code</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="boot" class="boot">
+      <div class="boot-mark"></div>
+      <p id="boot-text" class="boot-text">正在连接 VOS 账号…</p>
+      <p id="boot-detail" class="boot-detail"></p>
+      <button id="boot-retry" class="boot-retry" hidden>重试</button>
+    </div>
+
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="mark" aria-hidden="true"></span>
+        <select id="model" class="model" aria-label="模型"></select>
+      </div>
+      <div class="topbar-right">
+        <button id="open-settings" class="icon-button" type="button" aria-label="设置">⚙</button>
+      </div>
+    </header>
+
+    <main id="thread" class="thread" aria-live="polite"></main>
+
+    <form id="composer" class="composer">
+      <textarea id="prompt" class="prompt" rows="1" placeholder="给 MiniMax Code 发送消息…" required></textarea>
+      <button id="send" class="send" type="submit" aria-label="发送">↑</button>
+    </form>
+
+    <aside id="settings" class="settings" hidden>
+      <div class="settings-head">
+        <h2>设置</h2>
+        <button id="close-settings" class="icon-button" type="button" aria-label="关闭">×</button>
+      </div>
+      <section class="settings-block">
+        <h3>界面语言</h3>
+        <div class="choices" id="locale-choices"></div>
+      </section>
+      <section class="settings-block">
+        <h3>工具权限</h3>
+        <div class="choices" id="permission-choices"></div>
+      </section>
+      <section class="settings-block">
+        <h3>数据</h3>
+        <p id="usage" class="usage">—</p>
+        <button id="clear-data" class="danger" type="button">清理我的数据</button>
+        <p class="hint">只删除当前账号的会话、工作区与产物，不影响其他用户。</p>
+      </section>
+    </aside>
+
+    <div id="toast" class="toast" hidden></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

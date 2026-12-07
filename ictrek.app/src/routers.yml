@@ -1,0 +1,12 @@
+routers:
+  - id: minimax-code
+    kind: page
+    title:
+      zh-CN: MiniMax Code
+      en: MiniMax Code
+    icon: lucide:code
+    order: 220
+    iframe-src: /app/com.ictrek.minimax-code/?v=__APP_VERSION__
+    keep-alive: true
+    entry-point: true
+    embed: true

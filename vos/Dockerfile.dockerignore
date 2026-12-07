@@ -1,0 +1,14 @@
+.git
+.gitignore
+node_modules
+dist
+.turbo
+.cache
+.pnpm-store
+*.tsbuildinfo
+.DS_Store
+ictrek.app/dist
+docs
+examples
+test-vectors
+.agents

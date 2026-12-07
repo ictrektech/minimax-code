@@ -1,0 +1,68 @@
+x-minimax-code-env: &minimax-code-env
+  PORT: "8080"
+  DATA_ROOT: /data
+  APP_BASE_PATH: /app/com.ictrek.minimax-code
+  VOS_OIDC_CLIENT_ID: com.ictrek.minimax-code
+  VOS_OIDC_USERINFO_URL: ${VOS_OIDC_USERINFO_URL:-http://172.17.0.1:8105/v1000/oauth2/userinfo}
+  # V-Scheduler shares the vos_default network, so the service name resolves to
+  # the same container on every host. The gateway adds /v1 for the OpenAI-compatible
+  # inference path and /api/v1 for the identity-filtered model catalog.
+  VOS_SCHEDULER_BASE_URL: ${VOS_SCHEDULER_BASE_URL:-http://v-scheduler:8080}
+  MINIMAX_CODE_LOCALE: ${MINIMAX_CODE_LOCALE:-follow-vos}
+  MINIMAX_CODE_PERMISSION_MODE: ${MINIMAX_CODE_PERMISSION_MODE:-smart}
+  SESSION_TTL_MS: ${SESSION_TTL_MS:-43200000}
+  NODE_ENV: production
+
+x-minimax-code-base: &minimax-code-base
+  restart: unless-stopped
+  environment: *minimax-code-env
+  volumes:
+    # The platform pre-creates this directory with mode 0700 (see manifest.yml),
+    # so the per-user workspaces below it are not world readable.
+    - ${VOS_APP_STORAGE_PATH}/data:/data
+  networks:
+    vos_default:
+      aliases:
+        - minimax-code
+  labels:
+    - "traefik.enable=true"
+    - "traefik.docker.network=vos_default"
+    - "traefik.http.routers.minimax-code-app.entrypoints=web,web-internal"
+    - "traefik.http.routers.minimax-code-app.rule=PathPrefix(`/app/com.ictrek.minimax-code`)"
+    - "traefik.http.routers.minimax-code-app.service=minimax-code"
+    - "traefik.http.routers.minimax-code-app.middlewares=minimax-code-strip"
+    - "traefik.http.middlewares.minimax-code-strip.stripprefix.prefixes=/app/com.ictrek.minimax-code"
+    # The control namespace must stay reachable before the browser holds a
+    # session: the very first request is the VOS token exchange.
+    - "traefik.http.routers.minimax-code-control.entrypoints=web,web-internal"
+    - "traefik.http.routers.minimax-code-control.rule=PathPrefix(`/__mc`)"
+    - "traefik.http.routers.minimax-code-control.priority=1400"
+    - "traefik.http.routers.minimax-code-control.service=minimax-code"
+    - "traefik.http.services.minimax-code.loadbalancer.server.port=8080"
+  healthcheck:
+    test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8080/__mc/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+    interval: 30s
+    timeout: 10s
+    start_period: 30s
+    retries: 3
+
+services:
+  minimax-code-amd:
+    <<: *minimax-code-base
+    profiles: ["amd-cpu"]
+    image: ${MINIMAX_CODE_AMD_IMAGE}
+    pull_policy: always
+    mem_limit: ${MINIMAX_CODE_MEM_LIMIT:-8g}
+    cpus: ${MINIMAX_CODE_CPU_LIMIT:-4}
+
+  minimax-code-arm:
+    <<: *minimax-code-base
+    profiles: ["arm-cpu"]
+    image: ${MINIMAX_CODE_ARM_IMAGE}
+    pull_policy: always
+    mem_limit: ${MINIMAX_CODE_MEM_LIMIT:-8g}
+    cpus: ${MINIMAX_CODE_CPU_LIMIT:-4}
+
+networks:
+  vos_default:
+    external: true
