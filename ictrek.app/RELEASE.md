@@ -1,5 +1,10 @@
 # MiniMax Code VOS release
 
+This fork publishes the VOS application package only. The upstream CLI, Python
+SDK, performance and issue-triage workflows are not part of this repository,
+so there is no npm or PyPI publication path here: every release goes through
+the two stages below.
+
 The release has two stages. The first produces the container images and
 records them in the Feishu release table; the second turns a version tag
 into a published VOS app package.

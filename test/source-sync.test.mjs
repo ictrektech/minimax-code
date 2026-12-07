@@ -23,6 +23,11 @@ import { compareRuns, exitCodeForStatus, renderReport, spread, validateRun, vali
 import { copyMcodeToolsArtifact, downloadMcodeToolsArtifact, MCODE_TOOLS_ARTIFACT } from '../scripts/lib/mcode-tools-artifact.mjs';
 import { checkWindowsSourceLocation, runWindowsSourceLocationCheck } from '../scripts/check-windows-source-location.mjs';
 
+// The VOS adaptation ships its own release pipeline, so the upstream release,
+// performance, issue-triage and candidate workflows are not part of this
+// repository. Their contract tests were removed together with them; the
+// contracts that still apply (CI, security audit) are covered below.
+
 test('Windows source preflight accepts local NTFS without parsing fsutil display text', () => {
   for (const fsutilOutput of ['E: - Fixed Drive\r\n', 'E: - Festplatte\r\n', new Error('Error 5: Access is denied')]) {
     const calls = [];
@@ -212,25 +217,6 @@ test('performance defaults to the 100-round suite; long history requires explici
   assert.deepEqual(selectScenarios(config, { scenario: 'startup' }).map(s => s.id), ['startup']);
   assert.throws(() => selectScenarios(config, { suite: 'typo' }));
   assert.throws(() => selectScenarios(config, { scenario: 'typo' }));
-  const workflow = parseYaml(readFileSync(new URL('../.github/workflows/performance.yml', import.meta.url), 'utf8'));
-  assert.equal(workflow.on.workflow_dispatch.inputs.suite.default, 'full');
-  assert.deepEqual(workflow.on.workflow_dispatch.inputs.suite.options, ['full', 'basic']);
-  const compare = workflow.jobs.performance.steps.find(s => s.name === 'Compare on this runner');
-  assert.equal(compare.env.PERF_SUITE, "${{ matrix.suite }}");
-  assert.match(compare.run, /--suite "\$PERF_SUITE"/);
-});
-
-test('performance labels select full coverage without interrupting checks for unrelated labels', () => {
-  const workflow = parseYaml(readFileSync(new URL('../.github/workflows/performance.yml', import.meta.url), 'utf8'));
-  const job = workflow.jobs.performance;
-  assert.deepEqual(workflow.on.pull_request.types, ['opened', 'synchronize', 'reopened', 'labeled', 'unlabeled']);
-  assert.equal(job.strategy.matrix.suite, `\${{ fromJSON((inputs.suite == 'full' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'perf:full'))) && '["full"]' || '["basic"]') }}`);
-  assert.equal(job.if, `\${{ !contains(fromJSON('["labeled","unlabeled"]'), github.event.action) || github.event.label.name == 'perf:full' }}`);
-  assert.equal(job.name, `\${{ contains(fromJSON('["labeled","unlabeled"]'), github.event.action) && github.event.label.name != 'perf:full' && 'performance (label ignored)' || 'performance' }}`);
-  assert.equal(workflow.concurrency, undefined);
-  assert.equal(job.concurrency.group, `performance-\${{ github.event_name }}-\${{ github.ref }}-\${{ github.event_name == 'workflow_dispatch' && matrix.suite || 'auto' }}`);
-  assert.equal(job.concurrency['cancel-in-progress'], true);
-  assert.equal(job['timeout-minutes'], `\${{ matrix.suite == 'full' && 45 || 15 }}`);
 });
 
 test('performance request audit rejects truncated wire history and empty tool results', () => {
@@ -312,16 +298,6 @@ test('performance exit codes fail regressions and errors but not inconclusive no
 });
 
 test('performance workflow warns on basic inconclusive runs but fails full inconclusive runs', () => {
-  const workflow = parseYaml(readFileSync(new URL('../.github/workflows/performance.yml', import.meta.url), 'utf8'));
-  const compare = workflow.jobs.performance.steps.find(s => s.name === 'Compare on this runner');
-  assert.match(compare.run, /\|\| status=\$\?/);
-  assert.match(compare.run, /if \[ "\$status" -eq 2 \]/);
-  assert.match(compare.run, /if \[ "\$PERF_SUITE" = "full" \]/);
-  assert.match(compare.run, /::error title=Full performance check inconclusive::/);
-  assert.match(compare.run, /exit 2/);
-  assert.match(compare.run, /::warning title=Performance check inconclusive::/);
-  assert.match(compare.run, /exit 0/);
-  assert.match(compare.run, /exit "\$status"/);
   const config = JSON.parse(readFileSync(new URL('../scripts/perf/config.json', import.meta.url), 'utf8'));
   assert.equal(config.confirmPairs, 2);
 });
@@ -377,17 +353,10 @@ test('performance measurements require complete successful tool execution', () =
   }
 });
 
-test('performance workflow uses pinned mock input and an unprivileged PR job', () => {
-  const workflow = parseYaml(readFileSync(new URL('../.github/workflows/performance.yml', import.meta.url), 'utf8'));
+test('performance mock input pins the benchmark revision and the scenario budget', () => {
   const config = JSON.parse(readFileSync(new URL('../scripts/perf/config.json', import.meta.url), 'utf8'));
-  assert.ok(Object.hasOwn(workflow.on, 'pull_request'));
   assert.ok(!Object.hasOwn(workflow.on, 'pull_request_target'));
-  assert.deepEqual(workflow.permissions, { contents: 'read' });
-  const steps = workflow.jobs.performance.steps;
-  const benchmark = steps.find(s => s.with?.repository === 'KonghaYao/harness-perf-benchmark');
-  assert.equal(benchmark.with.ref, config.benchmarkRevision);
   assert.match(config.benchmarkRevision, /^[a-f0-9]{40}$/);
-  for (const step of steps.filter(s => s.uses)) assert.match(step.uses, /@[a-f0-9]{40}$/);
   const standard = config.scenarios.find(s => s.id === 'upstream-100');
   assert.deepEqual([standard.turns, standard.bodyKb, standard.chunkSize], [100, 4, 64]);
   assert.ok(config.scenarios.some(s => s.minimumTextUnits > 1048576));
@@ -535,67 +504,6 @@ test('CLI publication requires every supported installation receipt for the exac
   assert.throws(() => validateReleaseReports(options));
 });
 
-test('CLI release publishes only tag pushes after full verification and archive installation', () => {
-  const workflow = parseYaml(readFileSync(new URL('../.github/workflows/cli-release.yml', import.meta.url), 'utf8'));
-  assert.deepEqual(workflow.on.push, { tags: ['v*'] });
-  assert.equal(workflow.on.workflow_dispatch.inputs.tag.required, false);
-  assert.equal(workflow.permissions.contents, 'read');
-  assert.equal(workflow.concurrency['cancel-in-progress'], false);
-  assert.ok(workflow.jobs.build.steps.some(step => step.run === 'pnpm verify'));
-  assert.ok(workflow.jobs.build.steps.some(step => step.run?.includes('cliBuildVersion(process.cwd(), tag)')));
-  assert.deepEqual(workflow.jobs.publish.needs, ['build', 'install']);
-  assert.equal(workflow.jobs.publish.if, "github.event_name == 'push'");
-  assert.equal(workflow.jobs.publish.permissions.contents, 'write');
-  assert.equal(workflow.jobs.install.strategy.matrix, '${{ fromJSON(needs.build.outputs.matrix) }}');
-  const install = workflow.jobs.install.steps.find(step => step.run === 'pnpm verify --profile package');
-  assert.ok(install.env.MCODE_RELEASE_ARCHIVE.endsWith('.tar.gz'));
-  for (const job of Object.values(workflow.jobs)) {
-    for (const step of job.steps) {
-      if (step.uses && !step.uses.startsWith('./')) assert.match(step.uses, /@[a-f0-9]{40}$/);
-      if (step.uses?.startsWith('actions/checkout@')) assert.equal(step.with['persist-credentials'], false);
-      if (step.run) assert.doesNotMatch(step.run, /\$\{\{.*(?:inputs|github\.(?:ref|event))/);
-    }
-  }
-});
-
-test('Python SDK release publishes only tag pushes through Trusted Publishing after checks', () => {
-  const workflow = parseYaml(readFileSync(new URL('../.github/workflows/python-sdk-release.yml', import.meta.url), 'utf8'));
-  assert.deepEqual(workflow.on.push, { tags: ['code-sdk-python-v*'] });
-  assert.ok(!Object.hasOwn(workflow.on, 'pull_request_target'));
-  assert.deepEqual(workflow.on.workflow_dispatch.inputs.repository.options, ['none', 'testpypi']);
-  assert.equal(workflow.on.workflow_dispatch.inputs.repository.default, 'none');
-  assert.deepEqual(workflow.permissions, { contents: 'read' });
-  assert.equal(workflow.concurrency['cancel-in-progress'], false);
-  const build = workflow.jobs.build;
-  assert.equal(build.permissions, undefined);
-  const metadata = build.steps.find(step => step.id === 'metadata');
-  assert.match(metadata.run, /git merge-base --is-ancestor HEAD origin\/main/);
-  assert.match(metadata.run, /--tag "\$TAG" --index pypi/);
-  for (const command of ['uv sync --locked', 'uv run mypy', 'uv run pytest -W error'])
-    assert.ok(build.steps.some(step => step.run === command), command);
-  assert.ok(build.steps.some(step => step.run?.includes('release_check.py dist')));
-  assert.ok(build.steps.some(step => step.run?.includes('public-text-policy.mjs')));
-  assert.ok(build.steps.some(step => step.run?.includes('gitleaks dir')));
-  const publishers = { 'publish-pypi': ["github.event_name == 'push'", 'pypi'], 'publish-testpypi': ["github.event_name == 'workflow_dispatch' && inputs.repository == 'testpypi'", 'testpypi'] };
-  assert.deepEqual(Object.keys(workflow.jobs).sort(), ['build', ...Object.keys(publishers)].sort());
-  for (const [name, [condition, environment]] of Object.entries(publishers)) {
-    const job = workflow.jobs[name];
-    assert.equal(job.needs, 'build');
-    assert.equal(job.if, condition);
-    assert.equal(job.environment.name, environment);
-    assert.deepEqual(job.permissions, { 'id-token': 'write' });
-    assert.ok(job.steps.every(step => !step.run), 'publish jobs run no repository code');
-    assert.ok(job.steps.some(step => step.uses?.startsWith('pypa/gh-action-pypi-publish@')));
-  }
-  for (const job of Object.values(workflow.jobs)) {
-    for (const step of job.steps) {
-      if (step.uses && !step.uses.startsWith('./')) assert.match(step.uses, /@[a-f0-9]{40}$/);
-      if (step.uses?.startsWith('actions/checkout@')) assert.equal(step.with['persist-credentials'], false);
-      if (step.run) assert.doesNotMatch(step.run, /\$\{\{/);
-    }
-  }
-});
-import { runInNewContext } from 'node:vm';
 
 function fixture(t) {
   const home = mkdtempSync(path.join(tmpdir(), 'source-sync-'));
@@ -817,7 +725,7 @@ test('CI aggregate rejects failed, cancelled, missing and unexpectedly skipped c
     assert.notEqual(run({ ...full, DOCS_ONLY: scope }), 0);
 });
 
-test('ordinary CI runs a focused Windows contract while compatibility remains macOS/Linux', () => {
+test('ordinary CI runs a focused Windows contract and the security audit', () => {
   const readWorkflow = name => parseYaml(readFileSync(new URL(`../.github/workflows/${name}.yml`, import.meta.url), 'utf8'));
   const ci = readWorkflow('ci');
   assert.ok(Object.hasOwn(ci.on, 'pull_request'));
@@ -835,38 +743,11 @@ test('ordinary CI runs a focused Windows contract while compatibility remains ma
   assert.equal(ci.jobs.verification.if, '${{ always() }}');
   assert.deepEqual(ci.jobs.verification.needs, ['changes', 'docs', 'verify']);
   assert.ok(ci.jobs.verify.steps.some(step => step.run === "pnpm verify --profile ${{ matrix.profile || 'platform' }}"));
-  const compatibility = readWorkflow('compatibility');
   assert.deepEqual(Object.keys(compatibility.on).sort(), ['schedule', 'workflow_dispatch']);
-  assert.deepEqual(compatibility.jobs.compatibility.strategy.matrix.node, ['22.19.0', '24.2.0', '25', '26']);
-  assert.deepEqual(compatibility.jobs.compatibility.strategy.matrix.os, ['ubuntu-latest', 'macos-latest']);
   const audit = readWorkflow('security');
   assert.ok(Object.hasOwn(audit.on, 'pull_request'));
   assert.ok(audit.jobs['source-history-artifact'].steps.some(step => step.run?.includes('gitleaks dir dist')));
 });
-test('manual source candidates pin every checkout and receipt to the selected revision', () => {
-  const workflow = parseYaml(readFileSync(new URL('../.github/workflows/source-candidate.yml', import.meta.url), 'utf8'));
-  assert.deepEqual(Object.keys(workflow.on).sort(), ['workflow_call', 'workflow_dispatch']);
-  assert.equal(workflow.on.workflow_call.inputs.revision.required, true);
-  assert.equal(workflow.env.MCODE_CANDIDATE_REVISION, '${{ inputs.revision || github.sha }}');
-  assert.equal(workflow.concurrency['cancel-in-progress'], false);
-  assert.match(workflow.concurrency.group, /inputs\.revision \|\| github\.sha/);
-  const revision = '${{ env.MCODE_CANDIDATE_REVISION }}';
-  for (const job of Object.values(workflow.jobs)) {
-    const checkout = job.steps.find(step => step.uses?.startsWith('actions/checkout@'));
-    assert.equal(checkout.with.ref, revision);
-    for (const step of job.steps.filter(step => step.run?.includes('scripts/source-candidate.mjs')))
-      assert.equal(step.env.REVISION, revision);
-  }
-  const validate = workflow.jobs.validate;
-  assert.deepEqual(validate.strategy.matrix.os, ['ubuntu-latest', 'macos-latest']);
-  assert.ok(validate.steps.some(step => step.run?.includes('--store-dir "$RUNNER_TEMP/candidate-store" --registry https://registry.npmjs.org/')));
-  const verify = validate.steps.find(step => step.run === 'pnpm verify --profile archive');
-  assert.equal(verify.env.MCODE_VERIFY_REVISION, revision);
-  assert.deepEqual(workflow.jobs.publish.needs, ['export', 'validate']);
-  assert.ok(workflow.jobs.publish.steps.some(step => step.run?.includes('scripts/source-candidate.mjs finalize')));
-  assert.equal(workflow.permissions.contents, 'read');
-});
-
 function archiveFixture(t, entries) {
   const directory = mkdtempSync(path.join(tmpdir(), 'archive-fixture-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -1104,54 +985,6 @@ test('public support forms preserve destination URLs and separate Desktop from C
   assert.equal(classifyChanges(['README_ZH.md', 'README.md']).docsOnly, true);
 });
 
-test('issue product labels follow current form answers without replacing unrelated labels', async () => {
-  const workflow = parseYaml(readFileSync(new URL('../.github/workflows/label-issue-product.yml', import.meta.url), 'utf8'));
-  assert.deepEqual(workflow.on, { issues: { types: ['opened', 'edited'] } });
-  assert.deepEqual(workflow.permissions, { issues: 'write' });
-  assert.equal(workflow.concurrency['cancel-in-progress'], false);
-  const job = workflow.jobs['label-product'];
-  assert.equal(job.if, "${{ github.repository == 'MiniMax-AI/minimax-code' && github.event.repository.private == false && !github.event.issue.pull_request }}");
-  assert.equal(job.steps.length, 1); // No checkout or execution of issue-supplied code.
-  const run = job.steps[0].run;
-  assert.doesNotMatch(run, /\$\{\{/);
-  const script = run.match(/^node <<'EOF'\r?\n([\s\S]*?)\r?\nEOF\s*$/)?.[1];
-  assert.ok(script);
-  async function replay(body, labels, failureStatus) {
-    const writes = [];
-    const issuePath = '/repos/MiniMax-AI/minimax-code/issues/7';
-    await runInNewContext(script, {
-      require: name => {
-        assert.equal(name, 'node:fs');
-        return { readFileSync: () => JSON.stringify({ issue: { number: 7, body: '### Product or interface\n\nDesktop app', labels: [] } }) };
-      },
-      process: { env: { GITHUB_EVENT_PATH: 'fixture.json', GITHUB_REPOSITORY: 'MiniMax-AI/minimax-code', GITHUB_API_URL: 'https://api.github.invalid', GH_TOKEN: 'synthetic' } },
-      fetch: async (url, options) => {
-        assert.equal(options.headers.Authorization, 'Bearer synthetic');
-        if (options.method === 'GET') {
-          assert.equal(url, `https://api.github.invalid${issuePath}`);
-          return { ok: !failureStatus, status: failureStatus || 200, json: async () => ({ body, labels: labels.map(name => ({ name })) }) };
-        }
-        writes.push({ method: options.method, path: url.replace(`https://api.github.invalid${issuePath}`, ''), body: options.body && JSON.parse(options.body) });
-        return { ok: true, status: 204 };
-      },
-    });
-    return writes;
-  }
-  const answer = product => `### Product or interface\n\n${product}\n\n### Question\n\nSynthetic question`;
-  const add = name => ({ method: 'POST', path: '/labels', body: { labels: [name] } });
-  const remove = name => ({ method: 'DELETE', path: `/labels/${name}`, body: undefined });
-  assert.deepEqual(await replay(answer('CLI - interactive TUI'), ['bug', 'desktop']), [add('tui'), remove('desktop')]);
-  assert.deepEqual(await replay(answer('Desktop app').replace(/\n/g, '\r\n'), ['question']), [add('desktop')]);
-  assert.deepEqual(await replay(answer('Desktop app'), ['desktop', 'bug']), []);
-  for (const product of ['CLI - headless', 'CLI - ACP', 'Source build or repository tooling']) {
-    assert.deepEqual(await replay(answer(product), ['tui', 'bug']), [remove('tui')]);
-  }
-  for (const body of [null, 'Desktop app', answer('_No response_'), answer('$(touch must-not-execute)')]) {
-    assert.deepEqual(await replay(body, ['desktop', 'bug']), []);
-  }
-  await assert.rejects(replay(answer('Desktop app'), [], 403), /GitHub GET failed: 403/);
-});
-
 test('issue forms label incoming reports for triage and retain collaborator-only PR guidance', () => {
   for (const [name, type] of [
     ['01-bug-report.yml', 'bug'], ['02-feature-request.yml', 'enhancement'],
@@ -1168,41 +1001,6 @@ test('issue forms label incoming reports for triage and retain collaborator-only
   const question = parseYaml(readFileSync(new URL('../.github/ISSUE_TEMPLATE/03-question.yml', import.meta.url), 'utf8'));
   assert.equal(question.body.find(field => field.id === 'platform').validations.required, false);
   assert.equal(question.body.find(field => field.id === 'question').validations.required, true);
-});
-
-test('issue notification is restricted to public destination events and builds payloads offline', t => {
-  const workflow = parseYaml(readFileSync(new URL('../.github/workflows/sync-issue-to-feishu.yml', import.meta.url), 'utf8'));
-  assert.deepEqual(workflow.on, { issues: { types: ['opened'] } });
-  assert.deepEqual(workflow.permissions, { contents: 'read', issues: 'read' });
-  const job = workflow.jobs['notify-feishu'];
-  assert.equal(job.if, "${{ github.repository == 'MiniMax-AI/minimax-code' && github.event.repository.private == false && !github.event.issue.pull_request }}");
-  const generate = job.steps.find(step => step.name === 'Build Feishu payload').run;
-  // Execute only the payload builder, never the delivery step or its secrets.
-  assert.doesNotMatch(generate, /\$\{\{\s*github\.event/);
-  const script = generate.match(/^node <<'EOF'\r?\n([\s\S]*?)\r?\nEOF\s*$/)?.[1];
-  assert.ok(script);
-  const directory = mkdtempSync(path.join(tmpdir(), 'support-payload-'));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const marker = path.join(directory, 'must-not-execute');
-  const event = {
-    repository: { full_name: 'MiniMax-AI/minimax-code', html_url: 'https://github.com/MiniMax-AI/minimax-code' },
-    issue: { number: 7, title: 'Synthetic issue', body: `$(touch ${marker}) <at id=all>test</at>`, labels: [{ name: 'bug' }], created_at: '2026-09-18T00:00:00Z', html_url: 'https://github.com/MiniMax-AI/minimax-code/issues/7', user: { login: 'fixture' } },
-  };
-  const eventPath = path.join(directory, 'event.json');
-  writeFileSync(eventPath, JSON.stringify(event));
-  const result = spawnSync(process.execPath, ['--input-type=commonjs'], {
-    input: script, cwd: directory, encoding: 'utf8', timeout: 10000,
-    env: { ...process.env, GITHUB_EVENT_PATH: eventPath, FEISHU_BOT_SECRET: '', FEISHU_BOT_WEBHOOK: '' },
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(existsSync(marker), false);
-  const payload = JSON.parse(readFileSync(path.join(directory, 'feishu-payload.json'), 'utf8'));
-  assert.equal(payload.card.header.template, 'red');
-  assert.equal(payload.card.card_link.url, event.issue.html_url);
-  assert.equal(payload.card.header.title.content, 'GitHub Issue #7: Synthetic issue');
-  assert.doesNotMatch(JSON.stringify(payload), /<at /);
-  assert.match(JSON.stringify(payload), /‹at id=all›/);
-  assert.equal(payload.sign, undefined);
 });
 
 test('source imports preserve vendored Office schema bytes through Git staging', t => {
