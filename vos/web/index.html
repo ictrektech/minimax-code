@@ -14,49 +14,129 @@
       <button id="boot-retry" class="boot-retry" hidden>重试</button>
     </div>
 
-    <header class="topbar">
-      <div class="topbar-left">
-        <span class="mark" aria-hidden="true"></span>
-        <select id="model" class="model" aria-label="模型"></select>
-      </div>
-      <div class="topbar-right">
-        <button id="open-settings" class="icon-button" type="button" aria-label="设置">⚙</button>
-      </div>
-    </header>
+    <div class="app" id="app" hidden>
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-head">
+          <span class="mark" aria-hidden="true"></span>
+          <span class="app-name" id="app-name">minimax code</span>
+        </div>
 
-    <main id="thread" class="thread" aria-live="polite"></main>
+        <button class="new-task" id="new-task" type="button">
+          <span class="glyph" aria-hidden="true">＋</span>
+          <span id="new-task-label">新建任务</span>
+        </button>
 
-    <form id="composer" class="composer">
-      <textarea id="prompt" class="prompt" rows="1" placeholder="给 MiniMax Code 发送消息…" required></textarea>
-      <button id="send" class="send" type="submit" aria-label="发送">↑</button>
-    </form>
+        <nav class="side-nav">
+          <button class="side-item" id="nav-skills" type="button">
+            <span class="glyph" aria-hidden="true">◈</span>
+            <span id="nav-skills-label">插件 · 技能</span>
+            <span class="badge" id="skills-count"></span>
+          </button>
+        </nav>
 
-    <aside id="settings" class="settings" hidden>
-      <div class="settings-head">
+        <section class="side-section">
+          <h3 class="side-title" id="tasks-title">最近任务</h3>
+          <ul class="task-list" id="task-list"></ul>
+          <p class="side-empty" id="tasks-empty" hidden></p>
+        </section>
+
+        <footer class="sidebar-foot">
+          <div class="account">
+            <span class="avatar" id="account-avatar">–</span>
+            <span class="account-name" id="account-name">—</span>
+          </div>
+          <button class="icon-button" id="open-settings" type="button" aria-label="设置">⚙</button>
+        </footer>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <button class="icon-button nav-toggle" id="nav-toggle" type="button" aria-label="">☰</button>
+          <h1 class="thread-title" id="thread-title">新任务</h1>
+          <div class="topbar-right">
+            <div class="model-pill">
+              <select id="model" class="model" aria-label="模型"></select>
+            </div>
+          </div>
+        </header>
+
+        <div id="thread" class="thread" aria-live="polite"></div>
+
+        <div class="composer-wrap">
+          <form id="composer" class="composer">
+            <textarea
+              id="prompt"
+              class="prompt"
+              rows="1"
+              placeholder="给 MiniMax Code 发送消息…"
+              required
+            ></textarea>
+            <div class="composer-bar">
+              <div class="composer-left">
+                <button class="chip" id="attach" type="button" aria-label="添加附件">
+                  <span class="glyph" aria-hidden="true">＋</span>
+                </button>
+                <button class="chip" id="perm-toggle" type="button" aria-label="工具权限">
+                  <span class="glyph" aria-hidden="true">⛨</span>
+                  <span id="perm-label">智能</span>
+                </button>
+                <span class="attachments" id="attachments"></span>
+              </div>
+              <div class="composer-right">
+                <button class="send" id="send" type="submit" aria-label="发送">↑</button>
+              </div>
+            </div>
+          </form>
+          <div class="statusbar">
+            <span id="status-metrics"></span>
+            <span class="spacer"></span>
+            <span id="status-disclaimer"></span>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <aside id="settings" class="drawer" hidden>
+      <div class="drawer-head">
         <h2 id="settings-title">设置</h2>
-        <button id="close-settings" class="icon-button" type="button" aria-label="关闭">×</button>
+        <button class="icon-button" id="close-settings" type="button" aria-label="关闭">×</button>
       </div>
-      <section class="settings-block">
-        <h3 id="locale-title">界面语言</h3>
-        <div class="choices" id="locale-choices"></div>
-      </section>
-      <section class="settings-block">
-        <h3 id="permission-title">工具权限</h3>
-        <div class="choices" id="permission-choices"></div>
-      </section>
-      <section class="settings-block">
-        <h3 id="data-title">数据</h3>
-        <p id="usage" class="usage">—</p>
-        <button id="clear-data" class="danger" type="button">清理我的数据</button>
-        <p id="clear-hint" class="hint">只删除当前账号的会话、工作区与产物，不影响其他用户。</p>
-      </section>
-      <section class="settings-block">
-        <h3 id="api-doc-title">API 文档</h3>
-        <div id="api-doc" class="api-doc"></div>
-      </section>
+      <div class="drawer-body">
+        <section class="drawer-block">
+          <h3 id="locale-title">界面语言</h3>
+          <div class="choices" id="locale-choices"></div>
+        </section>
+        <section class="drawer-block">
+          <h3 id="permission-title">工具权限</h3>
+          <div class="choices" id="permission-choices"></div>
+        </section>
+        <section class="drawer-block">
+          <h3 id="data-title">数据</h3>
+          <p id="usage" class="usage">—</p>
+          <button id="clear-data" class="danger" type="button">清理我的数据</button>
+          <p id="clear-hint" class="hint">只删除当前账号的会话、工作区与产物，不影响其他用户。</p>
+        </section>
+        <section class="drawer-block">
+          <h3 id="api-doc-title">API 文档</h3>
+          <div id="api-doc" class="api-doc"></div>
+        </section>
+      </div>
     </aside>
 
+    <aside id="skills" class="drawer" hidden>
+      <div class="drawer-head">
+        <h2 id="skills-title">插件 · 技能</h2>
+        <button class="icon-button" id="close-skills" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="drawer-body">
+        <p id="skills-hint" class="hint"></p>
+        <ul class="skill-list" id="skill-list"></ul>
+      </div>
+    </aside>
+
+    <div class="popover" id="perm-menu" hidden></div>
     <div id="toast" class="toast" hidden></div>
+    <input id="file-input" type="file" multiple hidden />
     <script type="module" src="app.js"></script>
   </body>
 </html>

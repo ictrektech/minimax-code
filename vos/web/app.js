@@ -7,6 +7,11 @@
  * access token for this app. The gateway verifies that token and uses it as
  * the V-Scheduler credential, so the models a user sees are the ones that
  * account added.
+ *
+ * The layout follows the desktop client: a side panel with the task list and
+ * the available skills, a thread that folds the agent reasoning and the tool
+ * calls into one activity row per turn, a composer with the permission mode
+ * and the attachments, and a status bar with the turn metrics.
  */
 
 const CLIENT_ID = 'com.ictrek.minimax-code';
@@ -40,8 +45,6 @@ const STRINGS = {
     permissionOffHint: '不执行任何工具调用，只进行纯文本对话。',
     you: '你',
     assistant: 'MiniMax Code',
-    reasoning: '推理过程',
-    tool: '工具调用',
     cleared: '数据已清理',
     sendFailed: '发送失败',
     emptyModel: '请先选择一个模型',
@@ -52,6 +55,30 @@ const STRINGS = {
     dataTitle: '数据',
     apiDocHint:
       '所有请求都需要 Authorization: Bearer <VOS access token>，令牌来自 VOS 账号。',
+    newTask: '新建任务',
+    newTaskTitle: '新任务',
+    tasksTitle: '最近任务',
+    tasksEmpty: '还没有任务。发一条消息就会出现在这里。',
+    skillsLabel: '插件 · 技能',
+    skillsTitle: '插件 · 技能',
+    skillsHint: '以下是本次部署随运行时提供的技能，智能体可以直接调用。',
+    skillsEmpty: '运行时没有提供技能。',
+    attach: '添加附件',
+    attachFailed: '附件上传失败',
+    attachTooLarge: '附件超过 10 MB',
+    thinking: '思考',
+    times: '次',
+    executed: '执行',
+    commands: '条命令',
+    tools: '个工具',
+    send: '发送',
+    stop: '停止',
+    disclaimer: '内容由 AI 生成，重要信息请自行核查',
+    ttft: '首字',
+    perSecond: '字/秒',
+    cacheHit: '缓存命中',
+    sidebar: '侧栏',
+    close: '关闭',
   },
   en: {
     boot: 'Connecting to the VOS account…',
@@ -80,8 +107,6 @@ const STRINGS = {
     permissionOffHint: 'No tool call runs; the app only does plain-text conversation.',
     you: 'You',
     assistant: 'MiniMax Code',
-    reasoning: 'Reasoning',
-    tool: 'Tool call',
     cleared: 'Data cleared',
     sendFailed: 'Send failed',
     emptyModel: 'Pick a model first',
@@ -92,6 +117,31 @@ const STRINGS = {
     dataTitle: 'Data',
     apiDocHint:
       'Every request needs Authorization: Bearer <VOS access token>, the token of the VOS account.',
+    newTask: 'New task',
+    newTaskTitle: 'New task',
+    tasksTitle: 'Recent tasks',
+    tasksEmpty: 'No tasks yet. Send a message and it shows up here.',
+    skillsLabel: 'Plugins · Skills',
+    skillsTitle: 'Plugins · Skills',
+    skillsHint:
+      'These skills ship with the runtime of this deployment; the agent can call them directly.',
+    skillsEmpty: 'This runtime ships no skills.',
+    attach: 'Add attachment',
+    attachFailed: 'The attachment could not be stored',
+    attachTooLarge: 'The attachment is larger than 10 MB',
+    thinking: 'Thought',
+    times: 'times',
+    executed: 'Ran',
+    commands: 'commands',
+    tools: 'tools',
+    send: 'Send',
+    stop: 'Stop',
+    disclaimer: 'AI-generated content; verify important information',
+    ttft: 'TTFT',
+    perSecond: 'tok/s',
+    cacheHit: 'cache hit',
+    sidebar: 'Sidebar',
+    close: 'Close',
   },
 };
 
@@ -105,10 +155,13 @@ const API_DOC = [
   { method: 'GET', path: '/__mc/health', zh: '存活探针，不校验身份', en: 'Liveness probe; no identity check' },
   { method: 'GET', path: '/__mc/api/v1/me', zh: '当前账号、设置与生效语言', en: 'Current account, settings and effective language' },
   { method: 'GET', path: '/__mc/api/v1/models', zh: '当前 VOS 账户在 V-Scheduler 中可对话的模型', en: 'Chat-capable models this VOS account added in V-Scheduler' },
-  { method: 'GET', path: '/__mc/api/v1/settings', zh: '读取界面语言与工具权限', en: 'Read the interface language and tool permissions' },
-  { method: 'POST', path: '/__mc/api/v1/settings', zh: '保存界面语言或工具权限', en: 'Save the interface language or tool permissions' },
+  { method: 'GET', path: '/__mc/api/v1/settings', zh: '读取界面语言与工具权限', en: 'Read the interface language and the tool permissions' },
+  { method: 'POST', path: '/__mc/api/v1/settings', zh: '保存界面语言或工具权限', en: 'Save the interface language or the tool permissions' },
   { method: 'GET', path: '/__mc/api/v1/data', zh: '当前账号的存储占用', en: 'Storage used by this account' },
   { method: 'POST', path: '/__mc/api/v1/data/clear', zh: '清理当前账号的会话、工作区与产物', en: 'Remove this account sessions, workspace and artifacts' },
+  { method: 'GET', path: '/__mc/api/v1/conversations', zh: '当前账号的任务列表与对话记录', en: 'The task list and transcripts of this account' },
+  { method: 'GET', path: '/__mc/api/v1/skills', zh: '运行时随包提供的技能列表', en: 'The skills the runtime ships with' },
+  { method: 'POST', path: '/__mc/api/v1/files', zh: '把附件存入当前账号的工作区', en: 'Store an attachment in the workspace of this account' },
   { method: 'POST', path: '/__mc/api/v1/chat', zh: '一轮对话，SSE 流式返回', en: 'One chat turn, streamed as server-sent events' },
 ];
 
@@ -125,6 +178,11 @@ const state = {
   platformLocale: null,
   sessionId: null,
   busy: false,
+  conversations: [],
+  skills: [],
+  attachments: [],
+  abort: null,
+  metrics: null,
 };
 
 const dom = {
@@ -132,11 +190,33 @@ const dom = {
   bootText: document.getElementById('boot-text'),
   bootDetail: document.getElementById('boot-detail'),
   bootRetry: document.getElementById('boot-retry'),
+  app: document.getElementById('app'),
+  sidebar: document.getElementById('sidebar'),
+  newTask: document.getElementById('new-task'),
+  newTaskLabel: document.getElementById('new-task-label'),
+  navSkills: document.getElementById('nav-skills'),
+  navSkillsLabel: document.getElementById('nav-skills-label'),
+  skillsCount: document.getElementById('skills-count'),
+  tasksTitle: document.getElementById('tasks-title'),
+  taskList: document.getElementById('task-list'),
+  tasksEmpty: document.getElementById('tasks-empty'),
+  accountName: document.getElementById('account-name'),
+  accountAvatar: document.getElementById('account-avatar'),
+  navToggle: document.getElementById('nav-toggle'),
+  threadTitle: document.getElementById('thread-title'),
   model: document.getElementById('model'),
   thread: document.getElementById('thread'),
   composer: document.getElementById('composer'),
   prompt: document.getElementById('prompt'),
   send: document.getElementById('send'),
+  attach: document.getElementById('attach'),
+  attachments: document.getElementById('attachments'),
+  permToggle: document.getElementById('perm-toggle'),
+  permLabel: document.getElementById('perm-label'),
+  permMenu: document.getElementById('perm-menu'),
+  fileInput: document.getElementById('file-input'),
+  statusMetrics: document.getElementById('status-metrics'),
+  statusDisclaimer: document.getElementById('status-disclaimer'),
   settings: document.getElementById('settings'),
   openSettings: document.getElementById('open-settings'),
   closeSettings: document.getElementById('close-settings'),
@@ -144,6 +224,12 @@ const dom = {
   permissionChoices: document.getElementById('permission-choices'),
   usage: document.getElementById('usage'),
   clearData: document.getElementById('clear-data'),
+  apiDoc: document.getElementById('api-doc'),
+  skills: document.getElementById('skills'),
+  closeSkills: document.getElementById('close-skills'),
+  skillsTitle: document.getElementById('skills-title'),
+  skillsHint: document.getElementById('skills-hint'),
+  skillList: document.getElementById('skill-list'),
   toast: document.getElementById('toast'),
 };
 
@@ -158,10 +244,27 @@ function applyLocale(locale) {
   dom.bootText.textContent = t('boot');
   dom.prompt.placeholder = t('placeholder');
   dom.openSettings.setAttribute('aria-label', t('settings'));
+  dom.closeSettings.setAttribute('aria-label', t('close'));
+  dom.closeSkills.setAttribute('aria-label', t('close'));
+  dom.navToggle.setAttribute('aria-label', t('sidebar'));
+  dom.attach.setAttribute('aria-label', t('attach'));
+  dom.permToggle.setAttribute('aria-label', t('permissions'));
+  dom.send.setAttribute('aria-label', t('send'));
+  dom.newTaskLabel.textContent = t('newTask');
+  dom.navSkillsLabel.textContent = t('skillsLabel');
+  dom.tasksTitle.textContent = t('tasksTitle');
+  dom.tasksEmpty.textContent = t('tasksEmpty');
+  dom.skillsTitle.textContent = t('skillsTitle');
+  dom.skillsHint.textContent = t('skillsHint');
+  dom.statusDisclaimer.textContent = t('disclaimer');
+  dom.threadTitle.textContent = t('newTaskTitle');
   renderChoices();
   renderModelOptions();
   renderApiDoc();
   renderStaticText();
+  renderPermissionLabel();
+  renderTaskList();
+  renderSkillList();
 }
 
 let toastTimer;
@@ -378,30 +481,6 @@ function scrollToEnd() {
   dom.thread.scrollTop = dom.thread.scrollHeight;
 }
 
-function addMessage(role, text, extraClass) {
-  const wrapper = document.createElement('div');
-  wrapper.className = 'msg ' + role + (extraClass ? ' ' + extraClass : '');
-  const label = document.createElement('div');
-  label.className = 'msg-role';
-  label.textContent = role === 'user' ? t('you') : t('assistant');
-  const body = document.createElement('div');
-  body.className = 'msg-body';
-  body.textContent = text;
-  wrapper.append(label, body);
-  dom.thread.append(wrapper);
-  scrollToEnd();
-  return body;
-}
-
-function addNote(text) {
-  const note = document.createElement('div');
-  note.className = 'msg hint-line';
-  note.textContent = text;
-  dom.thread.append(note);
-  scrollToEnd();
-  return note;
-}
-
 function renderModelOptions() {
   const previous = state.modelId;
   dom.model.innerHTML = '';
@@ -419,6 +498,15 @@ function renderModelOptions() {
   const stillThere = state.models.some((model) => model.id === previous);
   state.modelId = stillThere ? previous : state.models[0].id;
   dom.model.value = state.modelId;
+}
+
+function renderPermissionLabel() {
+  const labels = {
+    smart: t('permissionSmart'),
+    full: t('permissionFull'),
+    off: t('permissionOff'),
+  };
+  dom.permLabel.textContent = labels[state.settings.permissionMode] ?? labels.smart;
 }
 
 function renderChoices() {
@@ -461,6 +549,29 @@ function renderChoices() {
   }
 }
 
+function renderApiDoc() {
+  dom.apiDoc.innerHTML = '';
+  const hint = document.createElement('p');
+  hint.className = 'api-hint';
+  hint.textContent = t('apiDocHint');
+  dom.apiDoc.append(hint);
+  for (const entry of API_DOC) {
+    const row = document.createElement('div');
+    row.className = 'api-row';
+    const method = document.createElement('span');
+    method.className = 'api-method ' + entry.method.toLowerCase();
+    method.textContent = entry.method;
+    const path = document.createElement('code');
+    path.className = 'api-path';
+    path.textContent = entry.path;
+    const desc = document.createElement('span');
+    desc.className = 'api-desc';
+    desc.textContent = state.locale === 'en' ? entry.en : entry.zh;
+    row.append(method, path, desc);
+    dom.apiDoc.append(row);
+  }
+}
+
 /**
  * Write the interface language into the text the page carries in markup.
  *
@@ -469,173 +580,365 @@ function renderChoices() {
  * markup.
  */
 function renderStaticText() {
-  const text = {
+  const texts = {
     'settings-title': t('settingsTitle'),
     'locale-title': t('localeTitle'),
     'permission-title': t('permissionTitle'),
     'data-title': t('dataTitle'),
     'api-doc-title': t('apiDoc'),
   };
-  for (const [id, value] of Object.entries(text)) {
+  for (const [id, value] of Object.entries(texts)) {
     const node = document.getElementById(id);
     if (node) node.textContent = value;
   }
-  if (dom.clearData) dom.clearData.textContent = t('clearData');
+  dom.clearData.textContent = t('clearData');
   const hint = document.getElementById('clear-hint');
   if (hint) hint.textContent = t('clearHint');
 }
 
-/** Draw the in-app API documentation entry. */
-function renderApiDoc() {
-  const container = document.getElementById('api-doc');
-  if (!container) return;
-  container.innerHTML = '';
-  const hint = document.createElement('p');
-  hint.className = 'hint';
-  hint.textContent = t('apiDocHint');
-  container.append(hint);
-  for (const entry of API_DOC) {
-    const row = document.createElement('div');
-    row.className = 'api-row';
-    const method = document.createElement('span');
-    method.className = 'api-method ' + entry.method.toLowerCase();
-    method.textContent = entry.method;
-    const path = document.createElement('code');
-    path.textContent = entry.path;
-    const description = document.createElement('span');
-    description.className = 'api-desc';
-    description.textContent = state.locale === 'en' ? entry.en : entry.zh;
-    row.append(method, path, description);
-    container.append(row);
+function renderTaskList() {
+  dom.taskList.innerHTML = '';
+  dom.tasksEmpty.hidden = state.conversations.length > 0;
+  for (const conversation of state.conversations) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'task';
+    if (conversation.id === state.sessionId) button.classList.add('active');
+    const title = document.createElement('span');
+    title.className = 'task-title';
+    title.textContent = conversation.title || t('newTaskTitle');
+    button.append(title);
+    button.addEventListener('click', () => openConversation(conversation));
+    item.append(button);
+    dom.taskList.append(item);
   }
 }
 
-async function updateSetting(patch) {
-  try {
-    const payload = await api('/__mc/api/v1/settings', {
-      method: 'POST',
-      body: JSON.stringify(patch),
+function renderSkillList() {
+  dom.skillList.innerHTML = '';
+  dom.skillsCount.textContent = state.skills.length ? String(state.skills.length) : '';
+  if (state.skills.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'skill-empty';
+    empty.textContent = t('skillsEmpty');
+    dom.skillList.append(empty);
+    return;
+  }
+  for (const skill of state.skills) {
+    const item = document.createElement('li');
+    item.className = 'skill';
+    const name = document.createElement('span');
+    name.className = 'skill-name';
+    name.textContent = skill.title || skill.name;
+    if (skill.title && skill.title !== skill.name) {
+      const slug = document.createElement('span');
+      slug.className = 'skill-slug';
+      slug.textContent = skill.name;
+      item.append(name, slug);
+    } else {
+      item.append(name);
+    }
+    if (skill.description) {
+      const desc = document.createElement('p');
+      desc.className = 'skill-desc';
+      desc.textContent = skill.description;
+      item.append(desc);
+    }
+    dom.skillList.append(item);
+  }
+}
+
+function renderAttachments() {
+  dom.attachments.innerHTML = '';
+  for (const attachment of state.attachments) {
+    const chip = document.createElement('span');
+    chip.className = 'attachment';
+    chip.textContent = attachment.name;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'attachment-remove';
+    remove.textContent = '×';
+    remove.addEventListener('click', () => {
+      state.attachments = state.attachments.filter((item) => item !== attachment);
+      renderAttachments();
     });
-    state.settings = payload.settings ?? state.settings;
-    applyLocale(payload.locale ?? state.locale);
-    toast(state.settings.locale === 'follow-vos' ? t('localeFollow') : state.settings.locale);
-  } catch (error) {
-    toast(String(error?.message ?? error));
+    chip.append(remove);
+    dom.attachments.append(chip);
   }
 }
 
-function formatBytes(bytes) {
-  const value = Number(bytes ?? 0);
-  if (value < 1024) return value + ' B';
-  if (value < 1024 * 1024) return (value / 1024).toFixed(1) + ' KB';
-  if (value < 1024 * 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + ' MB';
-  return (value / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+function renderMetrics(metrics) {
+  state.metrics = metrics ?? null;
+  if (!metrics) {
+    dom.statusMetrics.textContent = '';
+    return;
+  }
+  const parts = [];
+  if (metrics.ttftMs !== undefined) parts.push(t('ttft') + ' ' + (metrics.ttftMs / 1000).toFixed(1) + 's');
+  if (metrics.tokensPerSecond) parts.push(Math.round(metrics.tokensPerSecond) + ' ' + t('perSecond'));
+  if (metrics.totalTokens) parts.push(metrics.totalTokens.toLocaleString() + ' tok');
+  if (metrics.cacheHitRate !== undefined) {
+    parts.push(t('cacheHit') + ' ' + Math.round(metrics.cacheHitRate * 100) + '%');
+  }
+  dom.statusMetrics.textContent = parts.join(' · ');
 }
 
-async function refreshUsage() {
+/* ------------------------------------------------------------------ */
+/* Thread                                                              */
+/* ------------------------------------------------------------------ */
+
+function addUserMessage(text) {
+  const wrapper = document.createElement('div');
+  wrapper.className = 'msg user';
+  const label = document.createElement('div');
+  label.className = 'msg-role';
+  label.textContent = t('you');
+  const body = document.createElement('div');
+  body.className = 'msg-body';
+  body.textContent = text;
+  wrapper.append(label, body);
+  dom.thread.append(wrapper);
+  scrollToEnd();
+  return body;
+}
+
+function addNote(text) {
+  const note = document.createElement('div');
+  note.className = 'msg hint-line';
+  note.textContent = text;
+  dom.thread.append(note);
+  scrollToEnd();
+  return note;
+}
+
+/** The summary line the desktop client shows above an answer. */
+function activityLabel(reasoning, tools, shellOnly = true) {
+  const parts = [];
+  if (reasoning > 0) parts.push(t('thinking') + ' ' + reasoning + ' ' + t('times'));
+  if (tools > 0) {
+    parts.push(t('executed') + ' ' + tools + ' ' + (shellOnly ? t('commands') : t('tools')));
+  }
+  return parts.join(', ');
+}
+
+function createActivity() {
+  const activity = document.createElement('div');
+  activity.className = 'activity';
+
+  const head = document.createElement('button');
+  head.type = 'button';
+  head.className = 'activity-head';
+  head.hidden = true;
+  const glyph = document.createElement('span');
+  glyph.className = 'activity-glyph';
+  glyph.textContent = '◷';
+  const label = document.createElement('span');
+  label.className = 'activity-label';
+  const chevron = document.createElement('span');
+  chevron.className = 'activity-chevron';
+  chevron.textContent = '›';
+  head.append(glyph, label, chevron);
+
+  const body = document.createElement('div');
+  body.className = 'activity-body';
+  body.hidden = true;
+
+  head.addEventListener('click', () => {
+    body.hidden = !body.hidden;
+    activity.classList.toggle('open', !body.hidden);
+  });
+
+  activity.append(head, body);
+  return { activity, head, body, label };
+}
+
+/** One turn: the folded activity row and the answer below it. */
+function createTurn() {
+  const turn = document.createElement('div');
+  turn.className = 'turn';
+  const activity = createActivity();
+  const answer = document.createElement('div');
+  answer.className = 'answer';
+  turn.append(activity.activity, answer);
+  dom.thread.append(turn);
+  scrollToEnd();
+  return {
+    root: turn,
+    activity,
+    answer,
+    reasoning: new Map(),
+    tools: new Map(),
+    text: '',
+    startedAt: Date.now(),
+    firstTokenAt: undefined,
+  };
+}
+
+function updateActivity(turn) {
+  const reasoningItems = [...turn.reasoning.values()];
+  const toolItems = [...turn.tools.values()];
+  const shellOnly = toolItems.every((tool) => /bash|shell|command/i.test(tool.name ?? ''));
+  const label = activityLabel(reasoningItems.length, toolItems.length, shellOnly);
+  if (!label) {
+    turn.activity.head.hidden = true;
+    return;
+  }
+  turn.activity.head.hidden = false;
+  turn.activity.label.textContent = label;
+
+  turn.activity.body.innerHTML = '';
+  for (const item of reasoningItems) {
+    if (!item.text) continue;
+    const block = document.createElement('pre');
+    block.className = 'reasoning';
+    block.textContent = item.text;
+    turn.activity.body.append(block);
+  }
+  for (const item of toolItems) {
+    const row = document.createElement('div');
+    row.className = 'tool-row';
+    const name = document.createElement('span');
+    name.className = 'tool-name';
+    name.textContent = item.name ?? 'tool';
+    row.append(name);
+    const detail = item.detail;
+    if (detail) {
+      const code = document.createElement('code');
+      code.className = 'tool-detail';
+      code.textContent = detail;
+      row.append(code);
+    }
+    turn.activity.body.append(row);
+  }
+}
+
+function applyEvent(turn, event) {
+  const item = event?.item;
+  if (!item?.id) return;
+  if (item.type === 'reasoning') {
+    const entry = turn.reasoning.get(item.id) ?? { text: '' };
+    if (typeof item.contentDelta === 'string') entry.text += item.contentDelta;
+    if (typeof item.content === 'string') entry.text = item.content;
+    turn.reasoning.set(item.id, entry);
+    updateActivity(turn);
+    return;
+  }
+  if (item.type === 'tool_call') {
+    const call = item.toolCall ?? {};
+    const entry = turn.tools.get(item.id) ?? { name: call.name ?? '', detail: '' };
+    if (call.name) entry.name = call.name;
+    const input = call.input ?? {};
+    if (typeof input === 'object' && input) {
+      const detail = input.command ?? input.description ?? input.path ?? input.query;
+      if (detail) entry.detail = String(detail);
+    }
+    turn.tools.set(item.id, entry);
+    updateActivity(turn);
+    return;
+  }
+  if (item.type === 'agent_message') {
+    if (typeof item.contentDelta === 'string') {
+      turn.text += item.contentDelta;
+      turn.answer.textContent = turn.text;
+      if (turn.firstTokenAt === undefined) turn.firstTokenAt = Date.now();
+      scrollToEnd();
+    }
+  }
+}
+
+function finishTurn(turn, event) {
+  const usage = event?.usage ?? {};
+  const durationMs = Number(event?.durationMs ?? 0) || Date.now() - turn.startedAt;
+  const outputTokens = Number(usage.outputTokens ?? 0) || 0;
+  const inputTokens = Number(usage.inputTokens ?? 0) || 0;
+  const cacheRead = Number(usage.cacheReadTokens ?? 0) || 0;
+  const total = Number(usage.totalTokens ?? 0) || inputTokens + outputTokens + cacheRead;
+  const ttftMs = turn.firstTokenAt ? turn.firstTokenAt - turn.startedAt : undefined;
+  renderMetrics({
+    ttftMs,
+    tokensPerSecond: durationMs > 0 ? (outputTokens / durationMs) * 1000 : 0,
+    totalTokens: total,
+    cacheHitRate: inputTokens + cacheRead > 0 ? cacheRead / (inputTokens + cacheRead) : undefined,
+  });
+}
+
+/** Replay a stored conversation into the thread. */
+function renderConversation(conversation) {
+  dom.thread.innerHTML = '';
+  for (const message of conversation.messages ?? []) {
+    if (message.role === 'user') {
+      addUserMessage(message.text);
+      continue;
+    }
+    const turn = createTurn();
+    turn.text = message.text ?? '';
+    turn.answer.textContent = turn.text;
+    const label = activityLabel(
+      message.reasoning ?? 0,
+      message.tools ?? 0,
+      (message.tools ?? 0) === (message.shell ?? 0),
+    );
+    if (label) {
+      turn.activity.head.hidden = false;
+      turn.activity.label.textContent = label;
+    }
+  }
+  scrollToEnd();
+}
+
+function openConversation(conversation) {
+  state.sessionId = conversation.id;
+  dom.threadTitle.textContent = conversation.title || t('newTaskTitle');
+  renderConversation(conversation);
+  renderTaskList();
+  closeSidebar();
+}
+
+function startNewTask() {
+  state.sessionId = null;
+  state.attachments = [];
+  renderAttachments();
+  dom.thread.innerHTML = '';
+  dom.threadTitle.textContent = t('newTaskTitle');
+  renderTaskList();
+  dom.prompt.focus();
+}
+
+async function refreshConversations() {
   try {
-    const payload = await api('/__mc/api/v1/data');
-    dom.usage.textContent =
-      t('usage') + ': ' + formatBytes(payload.totalBytes) +
-      ' (' + formatBytes(payload.workspaceBytes) + ' / ' + formatBytes(payload.runtimeBytes) + ')';
+    const payload = await api('/__mc/api/v1/conversations');
+    state.conversations = Array.isArray(payload?.conversations) ? payload.conversations : [];
   } catch {
-    dom.usage.textContent = '—';
+    state.conversations = [];
   }
+  renderTaskList();
 }
 
 /* ------------------------------------------------------------------ */
 /* Chat                                                                */
 /* ------------------------------------------------------------------ */
 
-const itemNodes = new Map();
-
-function itemNode(item) {
-  const existing = itemNodes.get(item.id);
-  if (existing) return existing;
-  const wrapper = document.createElement('div');
-  wrapper.className = 'msg';
-  const body = document.createElement('div');
-  if (item.type === 'tool_call') {
-    wrapper.className = 'msg tool';
-    const name = document.createElement('div');
-    name.className = 'tool-name';
-    name.textContent = t('tool') + ': ' + (item.toolCall?.name ?? item.id);
-    const detail = document.createElement('div');
-    detail.className = 'tool-detail';
-    body.append(name, detail);
-    wrapper.append(body);
-  } else if (item.type === 'reasoning') {
-    wrapper.className = 'msg reasoning';
-    body.className = 'msg-body';
-    wrapper.append(body);
-  } else {
-    body.className = 'msg-body';
-    wrapper.append(body);
-  }
-  dom.thread.append(wrapper);
-  itemNodes.set(item.id, { wrapper, body });
-  scrollToEnd();
-  return itemNodes.get(item.id);
-}
-
-function applyItem(item) {
-  const node = itemNode(item);
-  if (item.type === 'tool_call') {
-    const detail = node.body.querySelector('.tool-detail');
-    const call = item.toolCall ?? {};
-    const parts = [];
-    if (call.input) parts.push(typeof call.input === 'string' ? call.input : JSON.stringify(call.input));
-    if (call.output) parts.push(typeof call.output === 'string' ? call.output : JSON.stringify(call.output));
-    if (call.status !== undefined) parts.push('status: ' + call.status);
-    detail.textContent = parts.join('\n');
-  } else {
-    const text = item.content ?? '';
-    node.body.textContent = text;
-  }
-  scrollToEnd();
-}
-
-function applyEvent(event) {
-  if (!event || typeof event !== 'object') return;
-  switch (event.type) {
-    case 'item.started':
-    case 'item.updated':
-    case 'item.completed': {
-      const item = event.item ?? {};
-      if (item.id) applyItem(item);
-      break;
-    }
-    case 'session.started':
-    case 'session.resumed':
-      if (event.sessionId) state.sessionId = event.sessionId;
-      break;
-    case 'turn.failed':
-      addNote(t('sendFailed') + (event.error ? ': ' + event.error : ''), 'error');
-      break;
-    case 'gateway.error':
-      addNote(t('sendFailed') + ': ' + (event.message ?? event.code ?? ''), 'error');
-      break;
-    case 'gateway.done':
-      if (event.sessionId) state.sessionId = event.sessionId;
-      break;
-    default:
-      break;
-  }
-}
-
-async function send(prompt) {
-  if (state.busy) return;
-  if (!state.modelId) {
-    toast(t('emptyModel'));
+async function sendTurn() {
+  const prompt = dom.prompt.value.trim();
+  if (!prompt || state.busy) return;
+  if (state.models.length === 0) {
+    toast(t('noModels'));
     return;
   }
-  state.busy = true;
-  dom.send.disabled = true;
-  itemNodes.clear();
-  addMessage('user', prompt);
 
-  const answer = addMessage('assistant', '');
-  const body = document.createElement('div');
+  state.busy = true;
+  state.abort = new AbortController();
+  dom.prompt.value = '';
+  autoGrow();
+  setComposerState(true);
+
+  addUserMessage(prompt);
+  const turn = createTurn();
+
+  const files = state.attachments.map((item) => item.path);
+  state.attachments = [];
+  renderAttachments();
 
   try {
     const token = await ensureToken();
@@ -650,152 +953,350 @@ async function send(prompt) {
         prompt,
         modelId: state.modelId,
         sessionId: state.sessionId ?? undefined,
+        files: files.length ? files : undefined,
       }),
+      signal: state.abort.signal,
     });
+
     if (!response.ok || !response.body) {
-      const payload = await response.json().catch(() => ({}));
-      throw new Error(payload?.error ?? ('HTTP ' + response.status));
+      let detail = 'HTTP ' + response.status;
+      try {
+        const payload = await response.json();
+        detail = payload?.error ?? detail;
+      } catch {
+        /* keep the status text */
+      }
+      throw new Error(detail);
     }
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
-    for (;;) {
+    while (true) {
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
       let index;
       while ((index = buffer.indexOf('\n\n')) >= 0) {
-        const chunk = buffer.slice(0, index);
+        const raw = buffer.slice(0, index);
         buffer = buffer.slice(index + 2);
-        for (const line of chunk.split('\n')) {
-          if (!line.startsWith('data: ')) continue;
-          try {
-            applyEvent(JSON.parse(line.slice(6)));
-          } catch {
-            /* a partial frame is ignored */
-          }
+        const line = raw.split('\n').find((entry) => entry.startsWith('data: '));
+        if (!line) continue;
+        let event;
+        try {
+          event = JSON.parse(line.slice(6));
+        } catch {
+          continue;
+        }
+        if (event?.type === 'item.started' || event?.type === 'item.updated' || event?.type === 'item.completed') {
+          applyEvent(turn, event);
+          continue;
+        }
+        if (event?.type === 'turn.completed') {
+          finishTurn(turn, event);
+          continue;
+        }
+        if (event?.type === 'gateway.done') {
+          if (event.sessionId) state.sessionId = event.sessionId;
+          continue;
+        }
+        if (event?.type === 'gateway.error') {
+          addNote(t('sendFailed') + ': ' + (event.code ?? ''));
         }
       }
     }
-
-    const text = answer.textContent?.trim();
-    if (!text) {
-      answer.textContent = '';
-      answer.closest('.msg')?.remove();
-    }
   } catch (error) {
-    answer.closest('.msg')?.remove();
-    addMessage('assistant', t('sendFailed') + ': ' + String(error?.message ?? error), 'error');
+    if (error?.name === 'AbortError') {
+      addNote(t('stop'));
+    } else {
+      addNote(t('sendFailed') + ': ' + String(error?.message ?? error));
+    }
   } finally {
     state.busy = false;
-    dom.send.disabled = false;
-    dom.prompt.focus();
+    state.abort = null;
+    setComposerState(false);
+    await refreshConversations();
   }
 }
 
+function setComposerState(busy) {
+  dom.send.textContent = busy ? '■' : '↑';
+  dom.send.classList.toggle('stop', busy);
+  dom.send.setAttribute('aria-label', busy ? t('stop') : t('send'));
+  dom.prompt.disabled = busy;
+}
+
 /* ------------------------------------------------------------------ */
-/* Bootstrap                                                           */
+/* Attachments                                                         */
 /* ------------------------------------------------------------------ */
+
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result ?? '');
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : '');
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadAttachments(files) {
+  for (const file of files) {
+    if (file.size > 10 * 1024 * 1024) {
+      toast(t('attachTooLarge'));
+      continue;
+    }
+    try {
+      const contentBase64 = await readAsBase64(file);
+      const stored = await api('/__mc/api/v1/files', {
+        method: 'POST',
+        body: JSON.stringify({ name: file.name, contentBase64 }),
+      });
+      if (stored?.path) state.attachments.push({ name: stored.name ?? file.name, path: stored.path });
+    } catch {
+      toast(t('attachFailed'));
+    }
+  }
+  renderAttachments();
+}
+
+/* ------------------------------------------------------------------ */
+/* Layout helpers                                                      */
+/* ------------------------------------------------------------------ */
+
+function autoGrow() {
+  dom.prompt.style.height = 'auto';
+  dom.prompt.style.height = Math.min(dom.prompt.scrollHeight, 220) + 'px';
+}
+
+function openSidebar() {
+  dom.sidebar.classList.add('open');
+}
+
+function closeSidebar() {
+  dom.sidebar.classList.remove('open');
+}
+
+function openPermissionMenu() {
+  const labels = {
+    smart: t('permissionSmart'),
+    full: t('permissionFull'),
+    off: t('permissionOff'),
+  };
+  const hints = {
+    smart: t('permissionSmartHint'),
+    full: t('permissionFullHint'),
+    off: t('permissionOffHint'),
+  };
+  dom.permMenu.innerHTML = '';
+  for (const value of ['smart', 'full', 'off']) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'menu-item' + (state.settings.permissionMode === value ? ' active' : '');
+    const name = document.createElement('span');
+    name.textContent = labels[value];
+    const hint = document.createElement('span');
+    hint.className = 'menu-hint';
+    hint.textContent = hints[value];
+    button.append(name, hint);
+    button.addEventListener('click', async () => {
+      dom.permMenu.hidden = true;
+      await updateSetting({ permissionMode: value });
+    });
+    dom.permMenu.append(button);
+  }
+  const rect = dom.permToggle.getBoundingClientRect();
+  dom.permMenu.style.left = rect.left + 'px';
+  dom.permMenu.style.bottom = window.innerHeight - rect.top + 8 + 'px';
+  dom.permMenu.hidden = false;
+}
+
+/* ------------------------------------------------------------------ */
+/* Settings                                                            */
+/* ------------------------------------------------------------------ */
+
+async function updateSetting(patch) {
+  const payload = await api('/__mc/api/v1/settings', {
+    method: 'POST',
+    body: JSON.stringify(patch),
+  });
+  state.settings = payload?.settings ?? state.settings;
+  renderChoices();
+  renderPermissionLabel();
+  if (patch.locale !== undefined) {
+    const locale = payload?.locale ?? patch.locale;
+    applyLocale(state.settings.locale === 'follow-vos' ? locale : state.settings.locale);
+  }
+}
+
+async function refreshUsage() {
+  try {
+    const payload = await api('/__mc/api/v1/data');
+    const bytes = Number(payload?.totalBytes ?? 0);
+    dom.usage.textContent = t('usage') + ' ' + formatBytes(bytes);
+  } catch {
+    dom.usage.textContent = '—';
+  }
+}
+
+function formatBytes(bytes) {
+  if (!bytes) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return value.toFixed(unit === 0 ? 0 : 1) + ' ' + units[unit];
+}
 
 async function refreshMe() {
   const payload = await api('/__mc/api/v1/me');
-  state.account = payload.account ?? null;
-  state.settings = payload.settings ?? state.settings;
-  applyLocale(payload.locale ?? state.locale);
+  state.account = payload?.account ?? null;
+  state.settings = payload?.settings ?? state.settings;
+  state.platformLocale = payload?.locale ?? state.platformLocale;
+  const locale = state.settings.locale === 'follow-vos' ? payload?.locale ?? 'zh' : state.settings.locale;
+  applyLocale(locale);
+  if (state.account?.name) {
+    dom.accountName.textContent = state.account.name;
+    dom.accountAvatar.textContent = state.account.name.slice(0, 1).toUpperCase();
+  }
   return payload;
 }
 
 async function refreshModels() {
-  try {
-    const payload = await api('/__mc/api/v1/models');
-    state.models = Array.isArray(payload.models) ? payload.models : [];
-    renderModelOptions();
-    if (state.models.length === 0) addNote(t('noModels'));
-  } catch (error) {
-    state.models = [];
-    renderModelOptions();
-    addNote(t('modelsFailed') + ' (' + String(error?.message ?? error) + ')');
+  const payload = await api('/__mc/api/v1/models');
+  state.models = Array.isArray(payload?.models) ? payload.models : [];
+  renderModelOptions();
+  if (state.models.length === 0) {
+    addNote(t('noModels'));
   }
 }
 
+async function refreshSkills() {
+  try {
+    const payload = await api('/__mc/api/v1/skills');
+    state.skills = Array.isArray(payload?.skills) ? payload.skills : [];
+  } catch {
+    state.skills = [];
+  }
+  renderSkillList();
+}
+
+/* ------------------------------------------------------------------ */
+/* Boot                                                                */
+/* ------------------------------------------------------------------ */
+
 async function boot() {
   dom.boot.hidden = false;
-  dom.bootDetail.textContent = '';
+  dom.app.hidden = true;
   dom.bootRetry.hidden = true;
 
-  state.bridge = await waitForBridge();
-  if (!state.bridge) {
+  const bridge = await waitForBridge();
+  if (!bridge) {
     dom.bootText.textContent = t('noBridge');
     dom.bootRetry.hidden = false;
-    dom.bootRetry.addEventListener('click', () => void boot(), { once: true });
     return;
   }
+  state.bridge = bridge;
 
   try {
-    state.platformLocale = await readPlatformLocale(state.bridge);
-    if (!loadStoredToken()) await requestToken(state.bridge);
+    if (!loadStoredToken()) await requestToken(bridge);
     await refreshMe();
-    await refreshModels();
-    watchPlatformLocale(state.bridge);
-    dom.boot.hidden = true;
+    await Promise.all([refreshModels(), refreshSkills(), refreshConversations()]);
     await refreshUsage();
+    watchPlatformLocale(bridge);
+    dom.boot.hidden = true;
+    dom.app.hidden = false;
+    dom.prompt.focus();
   } catch (error) {
-    dom.bootText.textContent = t('sendFailed');
-    dom.bootDetail.textContent = String(error?.message ?? error);
+    dom.bootText.textContent = t('sendFailed') + ': ' + String(error?.message ?? error);
     dom.bootRetry.hidden = false;
-    dom.bootRetry.addEventListener('click', () => void boot(), { once: true });
   }
 }
 
 dom.composer.addEventListener('submit', (event) => {
   event.preventDefault();
-  const prompt = dom.prompt.value.trim();
-  if (!prompt) return;
-  dom.prompt.value = '';
-  dom.prompt.style.height = 'auto';
-  void send(prompt);
+  void sendTurn();
 });
 
-dom.prompt.addEventListener('input', () => {
-  dom.prompt.style.height = 'auto';
-  dom.prompt.style.height = Math.min(dom.prompt.scrollHeight, window.innerHeight * 0.4) + 'px';
-});
-
+dom.prompt.addEventListener('input', autoGrow);
 dom.prompt.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
-    dom.composer.requestSubmit();
+    void sendTurn();
   }
+});
+
+dom.send.addEventListener('click', (event) => {
+  if (state.busy) {
+    state.abort?.abort();
+    event.preventDefault();
+  }
+});
+
+dom.newTask.addEventListener('click', startNewTask);
+dom.navToggle.addEventListener('click', () => {
+  if (dom.sidebar.classList.contains('open')) closeSidebar();
+  else openSidebar();
+});
+
+dom.navSkills.addEventListener('click', () => {
+  dom.skills.hidden = !dom.skills.hidden;
+  closeSidebar();
+});
+
+dom.closeSkills.addEventListener('click', () => {
+  dom.skills.hidden = true;
+});
+
+dom.openSettings.addEventListener('click', () => {
+  dom.settings.hidden = !dom.settings.hidden;
+  void refreshUsage();
+});
+
+dom.closeSettings.addEventListener('click', () => {
+  dom.settings.hidden = true;
+});
+
+dom.clearData.addEventListener('click', async () => {
+  await api('/__mc/api/v1/data/clear', { method: 'POST', body: '{}' });
+  toast(t('cleared'));
+  state.sessionId = null;
+  state.conversations = [];
+  dom.thread.innerHTML = '';
+  renderTaskList();
+  await refreshUsage();
 });
 
 dom.model.addEventListener('change', () => {
   state.modelId = dom.model.value;
 });
 
-dom.openSettings.addEventListener('click', () => {
-  dom.settings.hidden = false;
-  void refreshUsage();
-});
-dom.closeSettings.addEventListener('click', () => {
-  dom.settings.hidden = true;
-});
-
-dom.clearData.addEventListener('click', async () => {
-  try {
-    await api('/__mc/api/v1/data/clear', { method: 'POST' });
-    state.sessionId = null;
-    dom.thread.innerHTML = '';
-    itemNodes.clear();
-    await refreshUsage();
-    toast(t('cleared'));
-  } catch (error) {
-    toast(String(error?.message ?? error));
-  }
+dom.attach.addEventListener('click', () => dom.fileInput.click());
+dom.fileInput.addEventListener('change', async () => {
+  const files = [...(dom.fileInput.files ?? [])];
+  dom.fileInput.value = '';
+  await uploadAttachments(files);
 });
 
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') dom.settings.hidden = true;
+dom.permToggle.addEventListener('click', (event) => {
+  event.stopPropagation();
+  if (dom.permMenu.hidden) openPermissionMenu();
+  else dom.permMenu.hidden = true;
+});
+
+document.addEventListener('click', (event) => {
+  if (dom.permMenu.hidden) return;
+  if (!dom.permMenu.contains(event.target)) dom.permMenu.hidden = true;
+});
+
+dom.bootRetry.addEventListener('click', () => {
+  void boot();
 });
 
 void boot();

@@ -9,6 +9,9 @@
  *   /__mc/api/v1/settings     interface language and tool permissions
  *   /__mc/api/v1/data         storage usage for this account
  *   /__mc/api/v1/data/clear   remove everything this account produced
+ *   /__mc/api/v1/conversations  the task list of this account
+ *   /__mc/api/v1/skills       the skills the runtime ships with
+ *   /__mc/api/v1/files        store an attachment in the account workspace
  *   /__mc/api/v1/chat         one chat turn, streamed as server-sent events
  *   everything else           the web interface
  *
@@ -22,11 +25,13 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { config } from './config.mjs';
+import { listConversations, recordTurn } from './conversations.mjs';
 import { logger } from './log.mjs';
 import { resolveLocale } from './locale.mjs';
 import { listModels, SchedulerError } from './scheduler.mjs';
 import { DEFAULT_SETTINGS, readSettings, writeSettings } from './settings.mjs';
-import { clearUserData, ensureUserDirs, usage } from './storage.mjs';
+import { listSkills } from './skills.mjs';
+import { clearUserData, ensureUserDirs, usage, workspaceDir } from './storage.mjs';
 import { authenticate, bearerFrom } from './vos-auth.mjs';
 import { runTurn, RuntimeError } from './runtime.mjs';
 
@@ -65,6 +70,30 @@ async function readBody(req, limit = 1_000_000) {
   } catch {
     throw new Error('request body is not valid JSON');
   }
+}
+
+/**
+ * Store one attachment in the account workspace.
+ *
+ * The page sends the file as base64 so the gateway needs no multipart parser.
+ * The name is reduced to a safe file name and the file lands in the account's
+ * own workspace, where the agent can read it during the turn.
+ */
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+async function storeAttachment(accountId, body) {
+  const name = String(body?.name ?? '').trim();
+  const encoded = String(body?.contentBase64 ?? '');
+  if (!name || !encoded) return undefined;
+
+  const safe = path.basename(name).replace(/[^\w.-]+/g, '_').slice(0, 80) || 'attachment';
+  const buffer = Buffer.from(encoded, 'base64');
+  if (buffer.length === 0 || buffer.length > MAX_ATTACHMENT_BYTES) return undefined;
+
+  const target = path.join(workspaceDir(accountId), safe);
+  await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+  await fs.writeFile(target, buffer, { mode: 0o600 });
+  return { name: safe, path: target, size: buffer.length };
 }
 
 /** Authenticate the request and return the account it belongs to. */
@@ -169,6 +198,28 @@ async function handleChat(req, res) {
   const controller = new AbortController();
   req.on('close', () => controller.abort());
 
+  // The page renders one activity row per turn, so the gateway counts the
+  // reasoning items and the tool calls while it forwards the event stream.
+  const reasoningIds = new Set();
+  const toolIds = new Set();
+  let shellTools = 0;
+  let answer = '';
+
+  const onEvent = (event) => {
+    const item = event?.item;
+    if (item?.id) {
+      if (item.type === 'reasoning') reasoningIds.add(item.id);
+      else if (item.type === 'tool_call') {
+        toolIds.add(item.id);
+        if (/bash|shell|command/i.test(String(item.toolCall?.name ?? ''))) shellTools += 1;
+      }
+      else if (item.type === 'agent_message' && typeof item.contentDelta === 'string') {
+        answer += item.contentDelta;
+      }
+    }
+    send(event);
+  };
+
   try {
     const result = await runTurn({
       account,
@@ -179,10 +230,25 @@ async function handleChat(req, res) {
       permissionMode,
       sessionId: body.sessionId ?? undefined,
       files: Array.isArray(body.files) ? body.files : undefined,
-      onEvent: send,
+      onEvent,
       signal: controller.signal,
     });
     send({ type: 'gateway.done', sessionId: result.sessionId, exitCode: result.exitCode });
+
+    if (result.sessionId) {
+      await recordTurn(account.id, {
+        sessionId: result.sessionId,
+        prompt: body.prompt,
+        text: answer,
+        reasoning: reasoningIds.size,
+        tools: toolIds.size,
+        shell: shellTools,
+      }).catch((error) => {
+        logger.warn('Could not update the conversation index', {
+          reason: String(error?.message ?? error),
+        });
+      });
+    }
     if (result.exitCode !== 0 && result.stderr) {
       logger.warn('Turn exited with a non-zero code', {
         exitCode: result.exitCode,
@@ -268,6 +334,43 @@ async function handleApi(req, res, pathname) {
     const auth = await requireAccount(req, res);
     if (!auth) return true;
     sendJson(res, 200, await clearUserData(auth.account.id));
+    return true;
+  }
+
+  if (pathname === '/__mc/api/v1/conversations') {
+    const auth = await requireAccount(req, res);
+    if (!auth) return true;
+    sendJson(res, 200, { conversations: await listConversations(auth.account.id) });
+    return true;
+  }
+
+  if (pathname === '/__mc/api/v1/skills') {
+    const auth = await requireAccount(req, res);
+    if (!auth) return true;
+    sendJson(res, 200, { skills: await listSkills() });
+    return true;
+  }
+
+  if (pathname === '/__mc/api/v1/files') {
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { error: 'method_not_allowed' });
+      return true;
+    }
+    const auth = await requireAccount(req, res);
+    if (!auth) return true;
+    let body;
+    try {
+      body = await readBody(req);
+    } catch (error) {
+      sendJson(res, 400, { error: String(error?.message ?? error) });
+      return true;
+    }
+    const stored = await storeAttachment(auth.account.id, body);
+    if (!stored) {
+      sendJson(res, 400, { error: 'invalid_attachment' });
+      return true;
+    }
+    sendJson(res, 200, stored);
     return true;
   }
 
