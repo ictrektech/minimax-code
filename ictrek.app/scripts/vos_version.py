@@ -1,4 +1,4 @@
-"""Resolve VOS revisions against the upstream version in package.json.
+"""Resolve VOS revisions against the upstream MiniMax Code version.
 
 The VOS package version is the upstream MiniMax Code version plus a VOS
 revision: `<upstream>-vos.<NN>`.
@@ -19,7 +19,23 @@ import sys
 
 
 APP_DIR = Path(__file__).resolve().parents[1]
-UPSTREAM_VERSION = json.loads((APP_DIR.parent / "package.json").read_text())["version"]
+UPSTREAM_VERSION_FILE = APP_DIR / "UPSTREAM_VERSION"
+
+
+def read_upstream_version():
+    """Return the MiniMax Code version the VOS package tracks.
+
+    `ictrek.app/UPSTREAM_VERSION` holds the released product version, the one
+    the desktop application reports. The CLI repository carries its own
+    version in package.json, which moves on a different schedule, so it is
+    only used when the explicit file is missing.
+    """
+    if UPSTREAM_VERSION_FILE.exists():
+        return UPSTREAM_VERSION_FILE.read_text().strip()
+    return json.loads((APP_DIR.parent / "package.json").read_text())["version"]
+
+
+UPSTREAM_VERSION = read_upstream_version()
 UPSTREAM_PATTERN = r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?"
 MAX_REVISION = 99
 VOS_PATTERN = re.compile(

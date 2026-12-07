@@ -23,10 +23,12 @@ revision: `<upstream>-vos.<NN>`.
 
 ```bash
 python3 ictrek.app/scripts/vos_version.py next          # print the next version
-python3 ictrek.app/scripts/vos_version.py check 0.8.0-vos.01
+python3 ictrek.app/scripts/vos_version.py check 3.1.24-vos.01
 ```
 
-`ictrek.app/VERSION` holds the upstream version until the first VOS
+`ictrek.app/UPSTREAM_VERSION` holds the MiniMax Code product version the
+package tracks (3.1.24 today, the version the desktop application reports).
+`ictrek.app/VERSION` holds that upstream version until the first VOS
 release; `scripts/update_version.sh` turns it into the released version.
 
 ## Stage 1: build the images
