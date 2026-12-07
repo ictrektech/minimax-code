@@ -11,8 +11,11 @@
  * The layout follows the desktop client: a side panel with the task list and
  * the available skills, a thread that folds the agent reasoning and the tool
  * calls into one activity row per turn, a composer with the permission mode
- * and the attachments, and a status bar with the turn metrics.
+ * and the attachments, and a status bar with the turn metrics. Answers are
+ * rendered as Markdown, the way the desktop client renders them.
  */
+
+import { renderMarkdown } from './markdown.js';
 
 const CLIENT_ID = 'com.ictrek.minimax-code';
 const REDIRECT_URI = 'https://app.vos-platform.internal/callback';
@@ -753,6 +756,31 @@ function createActivity() {
   return { activity, head, body, label };
 }
 
+/**
+ * Render the answer as Markdown.
+ *
+ * The desktop client shows a formatted answer, so the answer body holds
+ * rendered Markdown rather than the raw source.
+ */
+function renderAnswer(turn) {
+  turn.answer.innerHTML = renderMarkdown(turn.text);
+}
+
+/**
+ * Paint the answer while it streams.
+ *
+ * A streaming answer arrives in many small pieces and every piece would need
+ * the whole text parsed again, so the painting is throttled. The last piece
+ * is painted by the turn that closes the answer.
+ */
+function paintAnswer(turn) {
+  if (turn.paintTimer) return;
+  turn.paintTimer = setTimeout(() => {
+    turn.paintTimer = null;
+    renderAnswer(turn);
+  }, 80);
+}
+
 /** One turn: the folded activity row and the answer below it. */
 function createTurn() {
   const turn = document.createElement('div');
@@ -840,7 +868,7 @@ function applyEvent(turn, event) {
   if (item.type === 'agent_message') {
     if (typeof item.contentDelta === 'string') {
       turn.text += item.contentDelta;
-      turn.answer.textContent = turn.text;
+      paintAnswer(turn);
       if (turn.firstTokenAt === undefined) turn.firstTokenAt = Date.now();
       scrollToEnd();
     }
@@ -848,6 +876,12 @@ function applyEvent(turn, event) {
 }
 
 function finishTurn(turn, event) {
+  /* The last piece of the answer is painted here, not by the throttle. */
+  if (turn.paintTimer) {
+    clearTimeout(turn.paintTimer);
+    turn.paintTimer = null;
+  }
+  renderAnswer(turn);
   const usage = event?.usage ?? {};
   const durationMs = Number(event?.durationMs ?? 0) || Date.now() - turn.startedAt;
   const outputTokens = Number(usage.outputTokens ?? 0) || 0;
@@ -873,7 +907,7 @@ function renderConversation(conversation) {
     }
     const turn = createTurn();
     turn.text = message.text ?? '';
-    turn.answer.textContent = turn.text;
+    renderAnswer(turn);
     const label = activityLabel(
       message.reasoning ?? 0,
       message.tools ?? 0,

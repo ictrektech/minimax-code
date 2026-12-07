@@ -400,12 +400,150 @@ button {
 }
 
 .answer {
-  white-space: pre-wrap;
+  white-space: normal;
   word-break: break-word;
 }
 
 .answer:empty {
   display: none;
+}
+
+.answer {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.answer:empty {
+  display: none;
+}
+
+/* The answer body carries rendered Markdown, the way the desktop client does. */
+.answer > *:first-child {
+  margin-top: 0;
+}
+
+.answer > *:last-child {
+  margin-bottom: 0;
+}
+
+.answer p {
+  margin: 0 0 10px;
+}
+
+.answer h1,
+.answer h2,
+.answer h3,
+.answer h4,
+.answer h5,
+.answer h6 {
+  margin: 18px 0 8px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.answer h1 {
+  font-size: 19px;
+}
+
+.answer h2 {
+  font-size: 17px;
+}
+
+.answer h3 {
+  font-size: 15px;
+}
+
+.answer ul,
+.answer ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+
+.answer li {
+  margin: 2px 0;
+}
+
+.answer li > ul,
+.answer li > ol {
+  margin: 2px 0;
+}
+
+.answer a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.answer a:hover {
+  text-decoration: underline;
+}
+
+.answer hr {
+  margin: 16px 0;
+  border: none;
+  border-top: 1px solid var(--line);
+}
+
+.answer blockquote {
+  margin: 0 0 10px;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--text-soft);
+}
+
+.answer .md-code {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg-sunken);
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre;
+}
+
+.answer .md-code code {
+  font: inherit;
+}
+
+.answer .md-inline-code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--bg-sunken);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+}
+
+.answer .md-table-wrap {
+  margin: 0 0 10px;
+  overflow-x: auto;
+}
+
+.answer .md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.answer .md-table th,
+.answer .md-table td {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.answer .md-table th {
+  background: var(--bg-sunken);
+  font-weight: 600;
+}
+
+.answer .md-img {
+  max-width: 100%;
+  border-radius: 8px;
 }
 
 .hint-line {

@@ -4932,6 +4932,7 @@
     "vos/gateway/vos-auth.mjs",
     "vos/web/app.js",
     "vos/web/index.html",
+    "vos/web/markdown.js",
     "vos/web/style.css"
   ]
 }
