@@ -34,6 +34,8 @@ NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}"
 # Debian package mirror for the build stage; an empty value keeps the base
 # image's own sources.
 APT_MIRROR="${APT_MIRROR:-mirrors.huaweicloud.com}"
+# The Node headers node-gyp downloads before compiling the native modules.
+NODE_DIST_URL="${NODE_DIST_URL:-https://cdn.npmmirror.com/binaries/node}"
 
 PUSH_IMAGES=1
 UPDATE_FEISHU=1
@@ -71,6 +73,7 @@ Environment:
   NPM_REGISTRY             npm registry used during the image build
   MINIMAX_CODE_SOURCE_REVISION Full source commit supplied by the local checkout
   APT_MIRROR               Debian package mirror for apt (empty keeps upstream)
+  NODE_DIST_URL            Node headers mirror used by node-gyp
 EOF
 }
 
@@ -482,6 +485,7 @@ if [[ "$SKIP_BUILD" != "1" ]]; then
     --build-arg "BASE_IMAGE=${SWR_BASE_IMAGE}" \
     --build-arg "NPM_REGISTRY=${NPM_REGISTRY}" \
     --build-arg "APT_MIRROR=${APT_MIRROR}" \
+    --build-arg "NODE_DIST_URL=${NODE_DIST_URL}" \
     --build-arg "GIT_COMMIT=${REVISION}" \
     --label "org.opencontainers.image.revision=${REVISION}" \
     -f vos/Dockerfile \

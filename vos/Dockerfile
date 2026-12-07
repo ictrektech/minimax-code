@@ -20,8 +20,13 @@ FROM ${BASE_IMAGE} AS builder
 
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 ARG APT_MIRROR=mirrors.huaweicloud.com
+# node-gyp downloads the Node headers before it compiles the native modules.
+# The upstream host answers with kilobyte-sized chunks from the build network,
+# which stalls the install for hours, so the headers come from the same mirror
+# family as the npm registry.
+ARG NODE_DIST_URL=https://cdn.npmmirror.com/binaries/node
 
-ENV npm_config_registry=${NPM_REGISTRY} COREPACK_NPM_REGISTRY=${NPM_REGISTRY}
+ENV npm_config_registry=${NPM_REGISTRY} COREPACK_NPM_REGISTRY=${NPM_REGISTRY} npm_config_disturl=${NODE_DIST_URL}
 
 WORKDIR /build
 
