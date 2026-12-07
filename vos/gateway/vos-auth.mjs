@@ -28,18 +28,40 @@ export function bearerFrom(headers) {
   return match ? match[1].trim() : '';
 }
 
+/** Read one claim, accepting text or a finite number. */
+function claim(claims, ...names) {
+  for (const name of names) {
+    const value = claims?.[name];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  }
+  return '';
+}
+
+/**
+ * VOS answers a rejected token with HTTP 200 and a ResultBody envelope, so the
+ * status code alone is not a verdict. Success is either flat OIDC claims or
+ * the same claims under `data`.
+ */
+function claimsFrom(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return undefined;
+  if (typeof payload.code === 'number' && payload.code !== 0) return undefined;
+  const nested = payload.data;
+  if (nested && typeof nested === 'object' && !Array.isArray(nested)) return nested;
+  return payload;
+}
+
 function accountFrom(claims) {
-  const id = claims.sub ?? claims.user_id ?? claims.uid ?? claims.id ?? claims.openid;
+  const id = claim(claims, 'sub', 'user_id', 'uid', 'id', 'openid');
   if (!id) return undefined;
   return {
-    id: String(id),
+    id,
     name:
-      claims.name ??
-      claims.preferred_username ??
-      claims.nickname ??
-      claims.email ??
-      String(id),
-    email: claims.email ?? null,
+      claim(claims, 'name', 'preferred_username', 'nickname', 'email') || id,
+    email: claim(claims, 'email') || null,
+    // The language the account reads the platform in. It is the fallback for
+    // "follow VOS" when the page cannot report the live shell locale.
+    locale: claim(claims, 'locale', 'language', 'lang'),
   };
 }
 
@@ -67,7 +89,7 @@ export async function authenticate(token) {
     return { ok: false, status: response.status === 403 ? 401 : 401, error: 'invalid_token' };
   }
 
-  const claims = await response.json().catch(() => undefined);
+  const claims = claimsFrom(await response.json().catch(() => undefined));
   const account = accountFrom(claims ?? {});
   if (!account) {
     verified.delete(key);

@@ -79,10 +79,10 @@ async function requireAccount(req, res) {
   return { account: result.account, token };
 }
 
-function effectiveLocale(req, settings) {
+function effectiveLocale(req, settings, account) {
   return resolveLocale(
     settings.locale,
-    req.headers['x-vos-locale'],
+    req.headers['x-vos-locale'] || account?.locale,
     req.headers['accept-language'],
     config.locale,
   );
@@ -211,7 +211,7 @@ async function handleApi(req, res, pathname) {
     sendJson(res, 200, {
       account: { id: auth.account.id, name: auth.account.name, email: auth.account.email },
       settings,
-      locale: effectiveLocale(req, settings),
+      locale: effectiveLocale(req, settings, auth.account),
       availableLocales: ['follow-vos', 'zh', 'en'],
       permissionModes: ['smart', 'full', 'off'],
     });
@@ -239,7 +239,7 @@ async function handleApi(req, res, pathname) {
     if (!auth) return true;
     if (req.method === 'GET') {
       const settings = await readSettings(auth.account.id);
-      sendJson(res, 200, { settings, locale: effectiveLocale(req, settings) });
+      sendJson(res, 200, { settings, locale: effectiveLocale(req, settings, auth.account) });
       return true;
     }
     let body;
@@ -253,7 +253,7 @@ async function handleApi(req, res, pathname) {
     if (body.locale !== undefined) patch.locale = body.locale;
     if (body.permissionMode !== undefined) patch.permissionMode = body.permissionMode;
     const settings = await writeSettings(auth.account.id, patch);
-    sendJson(res, 200, { settings, locale: effectiveLocale(req, settings) });
+    sendJson(res, 200, { settings, locale: effectiveLocale(req, settings, auth.account) });
     return true;
   }
 
