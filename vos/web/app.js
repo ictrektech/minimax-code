@@ -45,6 +45,13 @@ const STRINGS = {
     cleared: '数据已清理',
     sendFailed: '发送失败',
     emptyModel: '请先选择一个模型',
+    apiDoc: 'API 文档',
+    settingsTitle: '设置',
+    localeTitle: '界面语言',
+    permissionTitle: '工具权限',
+    dataTitle: '数据',
+    apiDocHint:
+      '所有请求都需要 Authorization: Bearer <VOS access token>，令牌来自 VOS 账号。',
   },
   en: {
     boot: 'Connecting to the VOS account…',
@@ -78,8 +85,32 @@ const STRINGS = {
     cleared: 'Data cleared',
     sendFailed: 'Send failed',
     emptyModel: 'Pick a model first',
+    apiDoc: 'API documentation',
+    settingsTitle: 'Settings',
+    localeTitle: 'Language',
+    permissionTitle: 'Tool permissions',
+    dataTitle: 'Data',
+    apiDocHint:
+      'Every request needs Authorization: Bearer <VOS access token>, the token of the VOS account.',
   },
 };
+
+/**
+ * The endpoints this application exposes, with one line of help each.
+ *
+ * The list is the in-app API documentation entry: it names every route the
+ * gateway serves, so a reader does not have to guess what the app answers.
+ */
+const API_DOC = [
+  { method: 'GET', path: '/__mc/health', zh: '存活探针，不校验身份', en: 'Liveness probe; no identity check' },
+  { method: 'GET', path: '/__mc/api/v1/me', zh: '当前账号、设置与生效语言', en: 'Current account, settings and effective language' },
+  { method: 'GET', path: '/__mc/api/v1/models', zh: '当前 VOS 账户在 V-Scheduler 中可对话的模型', en: 'Chat-capable models this VOS account added in V-Scheduler' },
+  { method: 'GET', path: '/__mc/api/v1/settings', zh: '读取界面语言与工具权限', en: 'Read the interface language and tool permissions' },
+  { method: 'POST', path: '/__mc/api/v1/settings', zh: '保存界面语言或工具权限', en: 'Save the interface language or tool permissions' },
+  { method: 'GET', path: '/__mc/api/v1/data', zh: '当前账号的存储占用', en: 'Storage used by this account' },
+  { method: 'POST', path: '/__mc/api/v1/data/clear', zh: '清理当前账号的会话、工作区与产物', en: 'Remove this account sessions, workspace and artifacts' },
+  { method: 'POST', path: '/__mc/api/v1/chat', zh: '一轮对话，SSE 流式返回', en: 'One chat turn, streamed as server-sent events' },
+];
 
 const state = {
   bridge: null,
@@ -129,6 +160,8 @@ function applyLocale(locale) {
   dom.openSettings.setAttribute('aria-label', t('settings'));
   renderChoices();
   renderModelOptions();
+  renderApiDoc();
+  renderStaticText();
 }
 
 let toastTimer;
@@ -425,6 +458,55 @@ function renderChoices() {
     button.setAttribute('aria-pressed', String(state.settings.permissionMode === value));
     button.addEventListener('click', () => updateSetting({ permissionMode: value }));
     dom.permissionChoices.append(button);
+  }
+}
+
+/**
+ * Write the interface language into the text the page carries in markup.
+ *
+ * The settings drawer holds a few headings and one button that exist in the
+ * HTML rather than in a template, so they are set here instead of in the
+ * markup.
+ */
+function renderStaticText() {
+  const text = {
+    'settings-title': t('settingsTitle'),
+    'locale-title': t('localeTitle'),
+    'permission-title': t('permissionTitle'),
+    'data-title': t('dataTitle'),
+    'api-doc-title': t('apiDoc'),
+  };
+  for (const [id, value] of Object.entries(text)) {
+    const node = document.getElementById(id);
+    if (node) node.textContent = value;
+  }
+  if (dom.clearData) dom.clearData.textContent = t('clearData');
+  const hint = document.getElementById('clear-hint');
+  if (hint) hint.textContent = t('clearHint');
+}
+
+/** Draw the in-app API documentation entry. */
+function renderApiDoc() {
+  const container = document.getElementById('api-doc');
+  if (!container) return;
+  container.innerHTML = '';
+  const hint = document.createElement('p');
+  hint.className = 'hint';
+  hint.textContent = t('apiDocHint');
+  container.append(hint);
+  for (const entry of API_DOC) {
+    const row = document.createElement('div');
+    row.className = 'api-row';
+    const method = document.createElement('span');
+    method.className = 'api-method ' + entry.method.toLowerCase();
+    method.textContent = entry.method;
+    const path = document.createElement('code');
+    path.textContent = entry.path;
+    const description = document.createElement('span');
+    description.className = 'api-desc';
+    description.textContent = state.locale === 'en' ? entry.en : entry.zh;
+    row.append(method, path, description);
+    container.append(row);
   }
 }
 

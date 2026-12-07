@@ -33,22 +33,26 @@
 
     <aside id="settings" class="settings" hidden>
       <div class="settings-head">
-        <h2>设置</h2>
+        <h2 id="settings-title">设置</h2>
         <button id="close-settings" class="icon-button" type="button" aria-label="关闭">×</button>
       </div>
       <section class="settings-block">
-        <h3>界面语言</h3>
+        <h3 id="locale-title">界面语言</h3>
         <div class="choices" id="locale-choices"></div>
       </section>
       <section class="settings-block">
-        <h3>工具权限</h3>
+        <h3 id="permission-title">工具权限</h3>
         <div class="choices" id="permission-choices"></div>
       </section>
       <section class="settings-block">
-        <h3>数据</h3>
+        <h3 id="data-title">数据</h3>
         <p id="usage" class="usage">—</p>
         <button id="clear-data" class="danger" type="button">清理我的数据</button>
-        <p class="hint">只删除当前账号的会话、工作区与产物，不影响其他用户。</p>
+        <p id="clear-hint" class="hint">只删除当前账号的会话、工作区与产物，不影响其他用户。</p>
+      </section>
+      <section class="settings-block">
+        <h3 id="api-doc-title">API 文档</h3>
+        <div id="api-doc" class="api-doc"></div>
       </section>
     </aside>
 
