@@ -4918,11 +4918,13 @@
     "vitest.oss.config.mjs",
     "vos/Dockerfile",
     "vos/Dockerfile.dockerignore",
+    "vos/gateway/bunny.mjs",
     "vos/gateway/config.mjs",
     "vos/gateway/conversations.mjs",
     "vos/gateway/locale.mjs",
     "vos/gateway/log.mjs",
     "vos/gateway/model-config.mjs",
+    "vos/gateway/runs.mjs",
     "vos/gateway/runtime.mjs",
     "vos/gateway/scheduler.mjs",
     "vos/gateway/server.mjs",
@@ -4930,9 +4932,12 @@
     "vos/gateway/skills.mjs",
     "vos/gateway/storage.mjs",
     "vos/gateway/vos-auth.mjs",
+    "vos/gateway/workspace.mjs",
     "vos/web/app.js",
     "vos/web/index.html",
     "vos/web/markdown.js",
-    "vos/web/style.css"
+    "vos/web/style.css",
+    "vos/web/workbench.en.md",
+    "vos/web/workbench.zh.md"
   ]
 }

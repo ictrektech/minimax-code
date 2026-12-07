@@ -285,6 +285,10 @@ node /absolute/path/to/minimax-code/dist/cli.js
 
 目前仅接受仓库协作者提交代码和文档 Pull Request。如果你不是协作者，但有想法或方案，欢迎先通过 [Issue](https://github.com/MiniMax-AI/minimax-code/issues/new/choose) 讨论。请在报告中移除密钥、账号信息和私人项目内容。
 
+## VOS 版
+
+从 VOS 应用抽屉打开 MiniMax Code，在消息栏选择 V-Scheduler 中的模型。使用「工作区文件」浏览项目目录、引用已有文件和下载交付物。使用 Bunny 审阅计划并后台并行执行子任务。「设置 → API 文档」提供当前界面语言的工作台与 Bunny 指南。更多操作见 [VOS 应用使用指南](ictrek.app/src/README.zh-CN.md)。
+
 ## 桌面版与问题反馈
 
 <a href="https://agent.minimaxi.com/download" title="下载 MiniMax Code">

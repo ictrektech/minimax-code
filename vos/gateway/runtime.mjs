@@ -7,6 +7,7 @@
  * (mcode exec --output-format stream-json), so an upstream change to the
  * internals does not reach into the VOS app.
  */
+import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 import { config } from './config.mjs';
@@ -58,6 +59,7 @@ export async function runTurn(options) {
     permissionMode,
     sessionId,
     files,
+    workspace = '',
     onEvent,
     signal,
   } = options;
@@ -76,13 +78,14 @@ export async function runTurn(options) {
   });
   const configPath = await writeProviderConfig(account.id, providerConfig);
 
+  const cwd = path.join(workspaceDir(account.id), workspace);
   const args = [
     config.cliPath,
     'exec',
     '--output-format=stream-json',
     '--input=-',
     '--input-format=json',
-    '--cwd=' + workspaceDir(account.id),
+    '--cwd=' + cwd,
     '--model=' + modelKey(modelId),
     '--permission=' + permissionMode,
     '--timeout=' + config.turnTimeoutMs + 'ms',
@@ -93,7 +96,7 @@ export async function runTurn(options) {
 
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, {
-      cwd: workspaceDir(account.id),
+      cwd,
       env: { ...process.env, MINIMAX_DATA_DIR: dataDir(account.id) },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -141,6 +144,7 @@ export async function runTurn(options) {
     }
 
     child.on('close', async (code) => {
+      signal?.removeEventListener('abort', stop);
       stdout.flush();
       await removeProviderConfig(configPath);
       if (failure) {

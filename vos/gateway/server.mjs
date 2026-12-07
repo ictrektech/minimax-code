@@ -23,9 +23,11 @@
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 
 import { config } from './config.mjs';
-import { listConversations, recordTurn } from './conversations.mjs';
+import { approveBunnyJob, hasBunnyActivity, listBunnyJobs, planBunnyJob, reviewBunnyJob, stopBunnyJob } from './bunny.mjs';
+import { listConversations, recordTurn, renameConversation } from './conversations.mjs';
 import { logger } from './log.mjs';
 import { resolveLocale } from './locale.mjs';
 import { listModels, SchedulerError } from './scheduler.mjs';
@@ -34,12 +36,18 @@ import { listSkills } from './skills.mjs';
 import { clearUserData, ensureUserDirs, usage, workspaceDir } from './storage.mjs';
 import { authenticate, bearerFrom } from './vos-auth.mjs';
 import { runTurn, RuntimeError } from './runtime.mjs';
+import { getRun, listRuns, startRun, streamRun } from './runs.mjs';
+import {
+  createFolder, inWorkspace, listWorkspace, MAX_FILE_BYTES, openWorkspaceFile,
+  uploadFile, WorkspaceError, workspacePath,
+} from './workspace.mjs';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.ico': 'image/x-icon',
@@ -70,30 +78,6 @@ async function readBody(req, limit = 1_000_000) {
   } catch {
     throw new Error('request body is not valid JSON');
   }
-}
-
-/**
- * Store one attachment in the account workspace.
- *
- * The page sends the file as base64 so the gateway needs no multipart parser.
- * The name is reduced to a safe file name and the file lands in the account's
- * own workspace, where the agent can read it during the turn.
- */
-const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
-
-async function storeAttachment(accountId, body) {
-  const name = String(body?.name ?? '').trim();
-  const encoded = String(body?.contentBase64 ?? '');
-  if (!name || !encoded) return undefined;
-
-  const safe = path.basename(name).replace(/[^\w.-]+/g, '_').slice(0, 80) || 'attachment';
-  const buffer = Buffer.from(encoded, 'base64');
-  if (buffer.length === 0 || buffer.length > MAX_ATTACHMENT_BYTES) return undefined;
-
-  const target = path.join(workspaceDir(accountId), safe);
-  await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
-  await fs.writeFile(target, buffer, { mode: 0o600 });
-  return { name: safe, path: target, size: buffer.length };
 }
 
 /** Authenticate the request and return the account it belongs to. */
@@ -165,6 +149,37 @@ async function handleChat(req, res) {
     return;
   }
 
+  if (!body || typeof body.prompt !== 'string' || !body.prompt.trim()) {
+    sendJson(res, 400, { error: 'empty_prompt' });
+    return;
+  }
+  if (body.background !== undefined && typeof body.background !== 'boolean') {
+    throw new WorkspaceError('invalid_request');
+  }
+  const sessionId = body.sessionId ?? undefined;
+  let workspace = workspacePath(body.workspace);
+  if (sessionId !== undefined) {
+    const session = (await listConversations(account.id)).find((item) => item.id === sessionId);
+    if (!session) throw new WorkspaceError('conversation_not_found', 404);
+    if (body.workspace !== undefined && session.workspace !== workspace) {
+      throw new WorkspaceError('workspace_mismatch', 409);
+    }
+    workspace = session.workspace;
+  }
+  await inWorkspace(account.id, workspace, () => {});
+  const files = [];
+  const root = workspaceDir(account.id);
+  if (body.files !== undefined) {
+    if (!Array.isArray(body.files) || body.files.length > 20 ||
+      body.files.some((file) => typeof file !== 'string')) {
+      throw new WorkspaceError('invalid_attachment');
+    }
+    for (const value of body.files) {
+      const relative = workspacePath(value.startsWith(root + '/') ? value.slice(root.length + 1) : value);
+      await openWorkspaceFile(account.id, relative, () => {});
+      files.push(path.join(root, relative));
+    }
+  }
   const settings = await readSettings(account.id);
   let models;
   try {
@@ -182,6 +197,19 @@ async function handleChat(req, res) {
   const requested = String(body.modelId ?? '');
   const selected = models.find((model) => model.id === requested) ?? models[0];
   const permissionMode = body.permissionMode ?? settings.permissionMode ?? DEFAULT_SETTINGS.permissionMode;
+  if (!['smart', 'full', 'off'].includes(permissionMode)) {
+    throw new WorkspaceError('invalid_permission_mode');
+  }
+
+  const work = (send, signal) => executeChat({
+    account, token, prompt: body.prompt, modelId: selected.id, models, permissionMode,
+    sessionId, workspace, files, signal, send,
+  });
+  if (body.background === true) {
+    const run = startRun(account.id, { sessionId: sessionId ?? null, workspace, prompt: body.prompt }, work);
+    streamRun(run, res);
+    return;
+  }
 
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -196,8 +224,19 @@ async function handleChat(req, res) {
   };
 
   const controller = new AbortController();
-  req.on('close', () => controller.abort());
+  res.on('close', () => {
+    if (!res.writableFinished) controller.abort();
+  });
 
+  try {
+    await work(send, controller.signal);
+  } finally {
+    if (!res.writableEnded) res.end();
+  }
+}
+
+async function executeChat({ account, token, prompt, modelId, models, permissionMode,
+  sessionId, workspace, files, signal, send }) {
   // The page renders one activity row per turn, so the gateway counts the
   // reasoning items and the tool calls while it forwards the event stream.
   const reasoningIds = new Set();
@@ -210,11 +249,11 @@ async function handleChat(req, res) {
     if (item?.id) {
       if (item.type === 'reasoning') reasoningIds.add(item.id);
       else if (item.type === 'tool_call') {
+        if (!toolIds.has(item.id) && /bash|shell|command/i.test(String(item.toolCall?.name ?? ''))) shellTools += 1;
         toolIds.add(item.id);
-        if (/bash|shell|command/i.test(String(item.toolCall?.name ?? ''))) shellTools += 1;
       }
       else if (item.type === 'agent_message' && typeof item.contentDelta === 'string') {
-        answer += item.contentDelta;
+        if (answer.length < 20_000) answer = (answer + item.contentDelta).slice(0, 20_000);
       }
     }
     send(event);
@@ -224,21 +263,22 @@ async function handleChat(req, res) {
     const result = await runTurn({
       account,
       token,
-      prompt: body.prompt,
-      modelId: selected.id,
+      prompt,
+      modelId,
       models,
       permissionMode,
-      sessionId: body.sessionId ?? undefined,
-      files: Array.isArray(body.files) ? body.files : undefined,
+      sessionId,
+      workspace,
+      files,
       onEvent,
-      signal: controller.signal,
+      signal,
     });
-    send({ type: 'gateway.done', sessionId: result.sessionId, exitCode: result.exitCode });
 
     if (result.sessionId) {
       await recordTurn(account.id, {
         sessionId: result.sessionId,
-        prompt: body.prompt,
+        workspace,
+        prompt,
         text: answer,
         reasoning: reasoningIds.size,
         tools: toolIds.size,
@@ -249,6 +289,9 @@ async function handleChat(req, res) {
         });
       });
     }
+    send({ type: 'gateway.done', sessionId: result.sessionId, exitCode: result.exitCode,
+      ...(signal.aborted ? { stopped: true } : {}),
+    });
     if (result.exitCode !== 0 && result.stderr) {
       logger.warn('Turn exited with a non-zero code', {
         exitCode: result.exitCode,
@@ -259,12 +302,10 @@ async function handleChat(req, res) {
     const code = error instanceof RuntimeError ? error.code : 'runtime_failed';
     logger.error('Turn failed', { code, account: account.id });
     send({ type: 'gateway.error', code, message: String(error?.message ?? error) });
-  } finally {
-    if (!res.writableEnded) res.end();
   }
 }
 
-async function handleApi(req, res, pathname) {
+async function handleApi(req, res, { pathname, searchParams }) {
   if (pathname === '/__mc/health') {
     sendJson(res, 200, { status: 'ok', version: process.env.MINIMAX_CODE_VERSION ?? 'dev' });
     return true;
@@ -333,14 +374,61 @@ async function handleApi(req, res, pathname) {
   if (pathname === '/__mc/api/v1/data/clear') {
     const auth = await requireAccount(req, res);
     if (!auth) return true;
+    if (hasBunnyActivity(auth.account.id) || listRuns(auth.account.id).length) {
+      throw new WorkspaceError('run_busy', 409);
+    }
     sendJson(res, 200, await clearUserData(auth.account.id));
+    return true;
+  }
+
+  if (pathname === '/__mc/api/v1/bunny') {
+    const auth = await requireAccount(req, res);
+    if (!auth) return true;
+    if (req.method === 'GET') {
+      sendJson(res, 200, { jobs: await listBunnyJobs(auth.account.id) });
+      return true;
+    }
+    if (req.method !== 'POST') throw new WorkspaceError('method_not_allowed', 405);
+    const body = await readBody(req, 24_000).catch(() => null);
+    if (!body || !['plan', 'approve', 'stop', 'review'].includes(body.action)) {
+      throw new WorkspaceError('invalid_request');
+    }
+    if (body.action === 'stop') {
+      sendJson(res, 202, await stopBunnyJob(auth.account.id, body.id));
+      return true;
+    }
+    const models = await listModels(auth.token).catch(() => {
+      throw new WorkspaceError('scheduler_unavailable', 502);
+    });
+    const model = models.find((entry) => entry.id === body.modelId);
+    if (!model) throw new WorkspaceError('no_model', 409);
+    if (body.action === 'plan') {
+      sendJson(res, 201, { job: await planBunnyJob({ ...auth, model, body }) });
+    } else if (body.action === 'review') {
+      sendJson(res, 200, { job: await reviewBunnyJob({ ...auth, model, id: body.id }) });
+    } else {
+      sendJson(res, 202, { job: await approveBunnyJob({ ...auth, model, id: body.id, tasks: body.tasks }) });
+    }
     return true;
   }
 
   if (pathname === '/__mc/api/v1/conversations') {
     const auth = await requireAccount(req, res);
     if (!auth) return true;
-    sendJson(res, 200, { conversations: await listConversations(auth.account.id) });
+    if (req.method === 'GET') {
+      sendJson(res, 200, { conversations: await listConversations(auth.account.id) });
+    } else if (req.method === 'PATCH') {
+      const body = await readBody(req).catch(() => null);
+      const title = typeof body?.title === 'string' ? body.title.trim() : '';
+      if (!title || title.length > 60 || typeof body.id !== 'string') {
+        throw new WorkspaceError('invalid_conversation');
+      }
+      const conversation = await renameConversation(auth.account.id, body.id, title);
+      if (!conversation) throw new WorkspaceError('conversation_not_found', 404);
+      sendJson(res, 200, { conversation });
+    } else {
+      throw new WorkspaceError('method_not_allowed', 405);
+    }
     return true;
   }
 
@@ -351,26 +439,56 @@ async function handleApi(req, res, pathname) {
     return true;
   }
 
-  if (pathname === '/__mc/api/v1/files') {
-    if (req.method !== 'POST') {
-      sendJson(res, 405, { error: 'method_not_allowed' });
-      return true;
-    }
+  if (pathname === '/__mc/api/v1/files' || pathname === '/__mc/api/v1/files/download' ||
+    pathname === '/__mc/api/v1/folders') {
     const auth = await requireAccount(req, res);
     if (!auth) return true;
-    let body;
-    try {
-      body = await readBody(req);
-    } catch (error) {
-      sendJson(res, 400, { error: String(error?.message ?? error) });
-      return true;
+    const { id } = auth.account;
+    if (pathname.endsWith('/download') && req.method === 'GET') {
+      await openWorkspaceFile(id, searchParams.get('path'), async (file, stat) => {
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': stat.size,
+          'Content-Disposition': 'attachment',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'no-store',
+        });
+        await pipeline(file.createReadStream({ autoClose: false }), res);
+      });
+    } else if (pathname.endsWith('/files') && req.method === 'GET') {
+      sendJson(res, 200, await listWorkspace(id, workspacePath(searchParams.get('directory') ?? '')));
+    } else if (!pathname.endsWith('/download') && req.method === 'POST') {
+      const body = await readBody(req, Math.ceil(MAX_FILE_BYTES / 3) * 4 + 8192).catch(() => null);
+      if (!body || typeof body !== 'object') throw new WorkspaceError('invalid_request');
+      const directory = workspacePath(body.directory);
+      if (pathname.endsWith('/folders')) {
+        sendJson(res, 201, await createFolder(id, directory, body.name));
+      } else {
+        const stored = await uploadFile(id, directory, body);
+        // Legacy clients can still pass the original absolute path back to chat.
+        sendJson(res, 200, { ...stored, relativePath: stored.path, path: path.join(workspaceDir(id), stored.path) });
+      }
+    } else {
+      throw new WorkspaceError('method_not_allowed', 405);
     }
-    const stored = await storeAttachment(auth.account.id, body);
-    if (!stored) {
-      sendJson(res, 400, { error: 'invalid_attachment' });
-      return true;
+    return true;
+  }
+
+  if (pathname === '/__mc/api/v1/runs') {
+    const auth = await requireAccount(req, res);
+    if (!auth) return true;
+    const id = searchParams.get('id');
+    if (req.method === 'GET' && !id) {
+      sendJson(res, 200, { runs: listRuns(auth.account.id) });
+    } else if (req.method === 'GET') {
+      streamRun(getRun(auth.account.id, id), res);
+    } else if (req.method === 'DELETE' && id) {
+      const run = getRun(auth.account.id, id);
+      run.controller.abort();
+      sendJson(res, 202, { stopping: run.status === 'running' });
+    } else {
+      throw new WorkspaceError('method_not_allowed', 405);
     }
-    sendJson(res, 200, stored);
     return true;
   }
 
@@ -387,10 +505,11 @@ async function handleApi(req, res, pathname) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const { pathname } = url;
   try {
     if (pathname.startsWith('/__mc/')) {
-      const handled = await handleApi(req, res, pathname);
+      const handled = await handleApi(req, res, url);
       if (!handled) sendJson(res, 404, { error: 'not_found' });
       return;
     }
@@ -400,6 +519,10 @@ const server = http.createServer(async (req, res) => {
     }
     await serveStatic(req, res, pathname);
   } catch (error) {
+    if (error instanceof WorkspaceError && !res.headersSent) {
+      sendJson(res, error.status, { error: error.message });
+      return;
+    }
     logger.error('Unhandled request failure', {
       path: pathname,
       reason: String(error?.message ?? error),

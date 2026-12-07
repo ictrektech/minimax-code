@@ -62,7 +62,6 @@ const STRINGS = {
     newTaskTitle: '新任务',
     tasksTitle: '最近任务',
     tasksEmpty: '还没有任务。发一条消息就会出现在这里。',
-    skillsLabel: '插件 · 技能',
     skillsTitle: '插件 · 技能',
     skillsHint: '以下是本次部署随运行时提供的技能，智能体可以直接调用。',
     skillsEmpty: '运行时没有提供技能。',
@@ -124,7 +123,6 @@ const STRINGS = {
     newTaskTitle: 'New task',
     tasksTitle: 'Recent tasks',
     tasksEmpty: 'No tasks yet. Send a message and it shows up here.',
-    skillsLabel: 'Plugins · Skills',
     skillsTitle: 'Plugins · Skills',
     skillsHint:
       'These skills ship with the runtime of this deployment; the agent can call them directly.',
@@ -163,10 +161,75 @@ const API_DOC = [
   { method: 'GET', path: '/__mc/api/v1/data', zh: '当前账号的存储占用', en: 'Storage used by this account' },
   { method: 'POST', path: '/__mc/api/v1/data/clear', zh: '清理当前账号的会话、工作区与产物', en: 'Remove this account sessions, workspace and artifacts' },
   { method: 'GET', path: '/__mc/api/v1/conversations', zh: '当前账号的任务列表与对话记录', en: 'The task list and transcripts of this account' },
+  { method: 'PATCH', path: '/__mc/api/v1/conversations', zh: '重命名任务', en: 'Rename a task' },
+  { method: 'GET', path: '/__mc/api/v1/files', zh: '浏览工作区目录', en: 'List workspace files' },
+  { method: 'GET', path: '/__mc/api/v1/files/download', zh: '下载或预览文件', en: 'Download or preview a file' },
+  { method: 'POST', path: '/__mc/api/v1/folders', zh: '新建文件夹', en: 'Create a folder' },
+  { method: 'GET', path: '/__mc/api/v1/runs', zh: '查看或重连后台对话', en: 'List or reconnect to background turns' },
+  { method: 'DELETE', path: '/__mc/api/v1/runs', zh: '请求停止后台对话', en: 'Request stop for a background turn' },
+  { method: 'GET', path: '/__mc/api/v1/bunny', zh: '查看 Bunny 计划与执行状态', en: 'List Bunny plans and progress' },
+  { method: 'POST', path: '/__mc/api/v1/bunny', zh: '生成、确认或停止 Bunny 任务组', en: 'Plan, approve or stop a Bunny batch' },
   { method: 'GET', path: '/__mc/api/v1/skills', zh: '运行时随包提供的技能列表', en: 'The skills the runtime ships with' },
   { method: 'POST', path: '/__mc/api/v1/files', zh: '把附件存入当前账号的工作区', en: 'Store an attachment in the workspace of this account' },
   { method: 'POST', path: '/__mc/api/v1/chat', zh: '一轮对话，SSE 流式返回', en: 'One chat turn, streamed as server-sent events' },
 ];
+
+const WORKSPACE_TEXT = {
+  zh: {
+    bunnyTitle: 'Bunny 工作台', bunnyObjective: '要完成什么？', bunnyPlan: '生成计划',
+    bunnyApproving: '正在启动任务…', bunnyPlanning: '正在拆分任务…', bunnyApprove: '确认并行执行',
+    bunnyStop: '停止这组任务', bunnyStopping: '正在停止…', bunnyFiles: '查看交付物',
+    bunnyOpenTask: '打开任务', bunnyTaskTitle: '子任务名称', bunnyTaskPrompt: '执行指令',
+    bunnyReview: '汇总交付物', bunnyReviewing: '正在汇总子任务结果…',
+    bunny_review_failed: '汇总失败，可重新尝试。', invalid_plan: '请填写每个子任务的名称和指令。', bunny_plan_failed: '模型未返回可执行的计划。请改写目标后重试。',
+    bunny_busy: '已有一组任务正在执行。', bunny_not_draft: '这组任务已经启动。',
+    bunny_not_running: '这组任务已停止或完成。', bunny_draft: '待确认', bunny_queued: '待执行',
+    bunny_running: '执行中', bunny_completed: '已完成', bunny_failed: '有任务失败',
+    bunny_stopped: '已停止', bunny_interrupted: '运行中断', bunny_empty: '暂无 Bunny 任务。',
+    detachRun: '转入后台', runningTasks: '后台运行中',
+    run_busy: '此任务正在运行，或当前运行中的任务已达上限。',
+    replayTruncated: '本次回放省略了部分实时事件。完成后可在任务历史中查看结果。',
+    workbenchDocs: '工作台与 Bunny 使用说明和 API',
+    docsFailed: '无法加载文档，请关闭后重试。',
+    runtimeSkills: '内置技能', modelLabel: '模型', workspace: '项目工作区', rootFolder: '资料空间', searchTasks: '搜索任务',
+    noMatchingTasks: '没有匹配的任务。', renameTask: '重命名', workspaceFiles: '工作区文件',
+    welcomeTitle: '开始一个新任务', welcomeHint: '描述你想完成的工作，也可以先从资料空间选择文件。',
+    browseFiles: '浏览文件', closeFiles: '关闭文件面板', uploadFiles: '上传文件',
+    newFolder: '新建文件夹', refreshFiles: '刷新', useFolder: '在此开始新任务',
+    folderName: '文件夹名称', emptyFolder: '这个文件夹是空的。', readingFiles: '正在读取文件…',
+    limitedFiles: '仅显示前 1,000 项。', attachFile: '加入消息', downloadFile: '下载', previewFile: '预览', previewTooLarge: '文件过大，请下载后查看。',
+    file_exists: '同名文件已存在，请更换名称。', path_not_found: '文件或文件夹已不存在。',
+    invalid_name: '文件名无效。', workspace_mismatch: '这个任务属于另一个工作区。',
+    clearConfirm: '确认清除当前账号的任务和工作区文件？此操作无法撤销。',
+  },
+  en: {
+    bunnyTitle: 'Bunny workbench', bunnyObjective: 'What should Bunny accomplish?', bunnyPlan: 'Create plan',
+    bunnyApproving: 'Starting tasks…', bunnyPlanning: 'Planning tasks…', bunnyApprove: 'Approve and run in parallel',
+    bunnyStop: 'Stop this batch', bunnyStopping: 'Stopping…', bunnyFiles: 'View deliverables',
+    bunnyOpenTask: 'Open task', bunnyTaskTitle: 'Task title', bunnyTaskPrompt: 'Task instructions',
+    bunnyReview: 'Summarize results', bunnyReviewing: 'Reviewing task results…',
+    bunny_review_failed: 'The review failed. Try again.', invalid_plan: 'Enter a title and instructions for every task.', bunny_plan_failed: 'The model did not return a usable plan. Revise the objective and try again.',
+    bunny_busy: 'A batch is already running.', bunny_not_draft: 'This batch has already started.',
+    bunny_not_running: 'This batch has already stopped or finished.', bunny_draft: 'Awaiting approval',
+    bunny_queued: 'Queued', bunny_running: 'Running', bunny_completed: 'Completed', bunny_failed: 'Failed',
+    bunny_stopped: 'Stopped', bunny_interrupted: 'Interrupted', bunny_empty: 'No Bunny tasks yet.',
+    detachRun: 'Leave running', runningTasks: 'Running in background',
+    run_busy: 'This task is already running or the in-progress task limit has been reached.',
+    replayTruncated: 'Some live events were omitted from this replay. Check the task history for the final result.',
+    workbenchDocs: 'Workbench and Bunny guide and API',
+    docsFailed: 'Unable to load documentation. Close and retry.',
+    runtimeSkills: 'Built-in skills', modelLabel: 'Model', workspace: 'Project workspace', rootFolder: 'Space', searchTasks: 'Search tasks',
+    noMatchingTasks: 'No matching tasks.', renameTask: 'Rename', workspaceFiles: 'Workspace files',
+    welcomeTitle: 'Start a new task', welcomeHint: 'Describe what you want to do, or choose files from your Space.',
+    browseFiles: 'Browse files', closeFiles: 'Close files panel', uploadFiles: 'Upload',
+    newFolder: 'New folder', refreshFiles: 'Refresh', useFolder: 'Start a task here',
+    folderName: 'Folder name', emptyFolder: 'This folder is empty.', readingFiles: 'Loading files…',
+    limitedFiles: 'Showing the first 1,000 entries.', attachFile: 'Attach to message', downloadFile: 'Download', previewFile: 'Preview', previewTooLarge: 'Download this file to view it. It is too large to preview.',
+    file_exists: 'This name already exists. Choose a different name.', path_not_found: 'This file or folder no longer exists.',
+    invalid_name: 'The file name is invalid.', workspace_mismatch: 'This task belongs to another workspace.',
+    clearConfirm: 'Clear this account’s tasks and workspace files? This cannot be undone.',
+  },
+};
 
 const state = {
   bridge: null,
@@ -180,11 +243,21 @@ const state = {
   locale: 'zh',
   platformLocale: null,
   sessionId: null,
+  workspace: '',
+  directory: '',
+  folderChoices: [],
+  fileRequest: 0,
+  uploadOnly: false,
+  uploading: false,
   busy: false,
   conversations: [],
   skills: [],
   attachments: [],
   abort: null,
+  runId: null,
+  activeRuns: [],
+  activePoll: null,
+  detaching: false,
   metrics: null,
 };
 
@@ -238,7 +311,7 @@ const dom = {
 
 function t(key) {
   const table = STRINGS[state.locale] ?? STRINGS.zh;
-  return table[key] ?? STRINGS.zh[key] ?? key;
+  return table[key] ?? WORKSPACE_TEXT[state.locale]?.[key] ?? STRINGS.zh[key] ?? key;
 }
 
 function applyLocale(locale) {
@@ -254,13 +327,14 @@ function applyLocale(locale) {
   dom.permToggle.setAttribute('aria-label', t('permissions'));
   dom.send.setAttribute('aria-label', t('send'));
   dom.newTaskLabel.textContent = t('newTask');
-  dom.navSkillsLabel.textContent = t('skillsLabel');
+  dom.navSkillsLabel.textContent = t('runtimeSkills');
   dom.tasksTitle.textContent = t('tasksTitle');
   dom.tasksEmpty.textContent = t('tasksEmpty');
   dom.skillsTitle.textContent = t('skillsTitle');
   dom.skillsHint.textContent = t('skillsHint');
   dom.statusDisclaimer.textContent = t('disclaimer');
-  dom.threadTitle.textContent = t('newTaskTitle');
+  dom.model.setAttribute('aria-label', t('modelLabel'));
+  renderWorkspace();
   renderChoices();
   renderModelOptions();
   renderApiDoc();
@@ -557,7 +631,7 @@ function renderApiDoc() {
   const hint = document.createElement('p');
   hint.className = 'api-hint';
   hint.textContent = t('apiDocHint');
-  dom.apiDoc.append(hint);
+  dom.apiDoc.append(hint, fileButton(t('workbenchDocs'), () => void openWorkbenchDocs()));
   for (const entry of API_DOC) {
     const row = document.createElement('div');
     row.className = 'api-row';
@@ -599,13 +673,365 @@ function renderStaticText() {
   if (hint) hint.textContent = t('clearHint');
 }
 
+function element(id) {
+  return document.getElementById(id);
+}
+
+function renderWorkspace() {
+  for (const label of document.querySelectorAll('[data-text]')) label.textContent = t(label.dataset.text);
+  for (const input of document.querySelectorAll('[data-placeholder]')) {
+    input.placeholder = t(input.dataset.placeholder);
+    input.setAttribute('aria-label', input.placeholder);
+  }
+  for (const button of document.querySelectorAll('[data-label]')) {
+    button.setAttribute('aria-label', t(button.dataset.label));
+  }
+  const select = element('workspace-select');
+  const usedFolders = state.conversations.map((item) => item.workspace ?? '');
+  const folders = new Set(['', ...state.folderChoices, ...usedFolders, state.workspace]);
+  select.replaceChildren(...[...folders].map((folder) => new Option(folder || t('rootFolder'), folder)));
+  select.value = state.workspace;
+  select.disabled = state.busy || state.uploading;
+
+  const current = state.conversations.find((item) => item.id === state.sessionId);
+  const title = current?.title ?? t('newTaskTitle');
+  dom.threadTitle.textContent = title;
+  element('rename-task').hidden = !current;
+  element('welcome').hidden = state.busy || Boolean(state.sessionId) || dom.thread.childElementCount > 0;
+}
+
+function fileUrl(pathname, key, value) {
+  return '/__mc/api/v1/' + pathname + '?' + new URLSearchParams({ [key]: value });
+}
+
+function fileButton(title, onClick, className = 'chip') {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = title;
+  button.className = className;
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+async function refreshFolders() {
+  const { entries } = await api(fileUrl('files', 'directory', ''));
+  state.folderChoices = entries.filter((entry) => entry.kind === 'directory').map((entry) => entry.path);
+  renderWorkspace();
+}
+
+function attachWorkspaceFile(file) {
+  if (state.busy || state.attachments.some((item) => item.path === file.path)) return;
+  state.attachments.push({ name: file.name, path: file.path });
+  renderAttachments();
+  if (matchMedia('(max-width: 1000px)').matches) closeFiles();
+  dom.prompt.focus();
+}
+
+async function openWorkbenchDocs() {
+  const content = element('workbench-doc-content');
+  content.textContent = '';
+  element('workbench-doc').showModal();
+  try {
+    const response = await fetch(new URL('./workbench.' + state.locale + '.md', import.meta.url));
+    if (!response.ok) throw new Error('docsFailed');
+    content.innerHTML = renderMarkdown(await response.text());
+  } catch {
+    content.textContent = t('docsFailed');
+  }
+}
+
+async function fetchWorkspaceFile(file, retried = false) {
+  const token = await ensureToken();
+  const response = await fetch(fileUrl('files/download', 'path', file.path), {
+    headers: { Authorization: 'Bearer ' + token },
+  });
+  if (response.status === 401 && !retried) {
+    await requestToken(state.bridge);
+    return fetchWorkspaceFile(file, true);
+  }
+  if (!response.ok) throw new Error((await response.json()).error);
+  return response;
+}
+
+async function downloadWorkspaceFile(file) {
+  try {
+    const response = await fetchWorkspaceFile(file);
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (error) {
+    toast(t(error.message));
+  }
+}
+
+const PREVIEW_SIZE = 1024 * 1024;
+const PREVIEW_EXTENSIONS = /\.(md|txt|log|csv|json|ya?ml|xml|html?|css|js|ts|py|sh)$/i;
+let previewRequest = 0;
+
+async function previewWorkspaceFile(file) {
+  const sequence = ++previewRequest;
+  const content = element('preview-content');
+  element('preview-title').textContent = file.name;
+  content.textContent = t('readingFiles');
+  element('file-preview').showModal();
+  try {
+    const response = await fetchWorkspaceFile(file);
+    const size = Number(response.headers.get('Content-Length'));
+    if (size > PREVIEW_SIZE) {
+      await response.body?.cancel();
+      if (sequence === previewRequest) content.textContent = t('previewTooLarge');
+      return;
+    }
+    const text = await response.text();
+    if (sequence !== previewRequest) return;
+    if (text.length > PREVIEW_SIZE) {
+      content.textContent = t('previewTooLarge');
+      return;
+    }
+    const result = document.createElement(/\.md$/i.test(file.name) ? 'div' : 'pre');
+    if (result.tagName === 'DIV') {
+      result.className = 'markdown';
+      result.innerHTML = renderMarkdown(text);
+    } else {
+      result.textContent = text;
+    }
+    content.replaceChildren(result);
+  } catch (error) {
+    if (sequence === previewRequest) content.textContent = t(error.message);
+  }
+}
+
+async function refreshFiles(directory = state.directory) {
+  state.directory = directory;
+  const request = ++state.fileRequest;
+  const status = element('file-status');
+  const list = element('file-list');
+  const crumbs = element('file-path');
+  list.replaceChildren();
+  status.textContent = t('readingFiles');
+  const parts = directory ? directory.split('/') : [];
+  crumbs.replaceChildren(fileButton(t('rootFolder'), () => void refreshFiles(''), 'crumb'));
+  for (const [index, part] of parts.entries()) {
+    const target = parts.slice(0, index + 1).join('/');
+    crumbs.append(fileButton(part, () => void refreshFiles(target), 'crumb'));
+  }
+  element('use-folder').hidden = directory === state.workspace || state.busy;
+  try {
+    const { entries, truncated } = await api(fileUrl('files', 'directory', directory));
+    if (request !== state.fileRequest) return;
+    status.textContent = truncated ? t('limitedFiles') : entries.length ? '' : t('emptyFolder');
+    for (const entry of entries) {
+      const row = document.createElement('li');
+      if (entry.kind === 'directory') {
+        row.append(fileButton('▸ ' + entry.name, () => void refreshFiles(entry.path), 'file-name'));
+      } else {
+        const name = document.createElement('span');
+        name.className = 'file-name';
+        name.textContent = entry.name;
+        name.title = entry.name;
+        row.append(name);
+        if (PREVIEW_EXTENSIONS.test(entry.name)) {
+          row.append(fileButton(t('previewFile'), () => void previewWorkspaceFile(entry)));
+        }
+        row.append(fileButton(t('attachFile'), () => attachWorkspaceFile(entry)),
+          fileButton(t('downloadFile'), () => void downloadWorkspaceFile(entry)));
+      }
+      list.append(row);
+    }
+  } catch (error) {
+    if (request === state.fileRequest) status.textContent = t(error.message);
+  }
+}
+
+function openFiles(directory = state.workspace) {
+  dom.app.classList.add('files-open');
+  element('workspace-files').hidden = false;
+  element('toggle-files').setAttribute('aria-expanded', 'true');
+  void refreshFiles(directory);
+}
+
+function closeFiles() {
+  dom.app.classList.remove('files-open');
+  element('workspace-files').hidden = true;
+  element('toggle-files').setAttribute('aria-expanded', 'false');
+}
+
+let bunnyTimer;
+let bunnyBusy = false;
+const bunnyEdits = new Map();
+
+function editBunnyTask(details, task) {
+  const title = document.createElement('input');
+  title.value = task.title;
+  title.maxLength = 120;
+  title.setAttribute('aria-label', t('bunnyTaskTitle'));
+  title.addEventListener('input', () => { task.title = title.value; });
+  const prompt = document.createElement('textarea');
+  prompt.value = task.prompt;
+  prompt.rows = 4;
+  prompt.maxLength = 4000;
+  prompt.setAttribute('aria-label', t('bunnyTaskPrompt'));
+  prompt.addEventListener('input', () => { task.prompt = prompt.value; });
+  details.append(title, prompt);
+}
+
+
+function renderBunnyJobs(jobs) {
+  const board = element('bunny-jobs');
+  // Keep the currently open task details open during polling.
+  const expanded = new Set([...board.querySelectorAll('details[open]')].map((node) => node.dataset.key));
+  board.replaceChildren();
+  if (!jobs.length) {
+    board.textContent = t('bunny_empty');
+    return;
+  }
+  for (const job of jobs) {
+    if (job.status === 'draft' && !bunnyEdits.has(job.id)) {
+      bunnyEdits.set(job.id, job.tasks.map(({ title, prompt }) => ({ title, prompt })));
+    }
+    const article = document.createElement('article');
+    const heading = document.createElement('h3');
+    heading.textContent = job.objective;
+    const status = document.createElement('p');
+    status.className = 'bunny-job-status';
+    status.textContent = t('bunny_' + job.status);
+    article.append(heading, status);
+    if (job.review) {
+      const review = document.createElement('div');
+      review.className = 'bunny-review';
+      review.innerHTML = renderMarkdown(job.review);
+      article.append(review);
+    }
+    for (const [index, task] of job.tasks.entries()) {
+      const details = document.createElement('details');
+      details.dataset.key = job.id + ':' + index;
+      details.open = expanded.has(details.dataset.key);
+      const summary = document.createElement('summary');
+      summary.textContent = task.title + ' · ' + t('bunny_' + task.status);
+      details.append(summary);
+      const editable = bunnyEdits.get(job.id)?.[index];
+      if (job.status === 'draft' && editable) {
+        editBunnyTask(details, editable);
+      } else {
+        const prompt = document.createElement('p');
+        prompt.textContent = task.prompt;
+        details.append(prompt);
+      }
+      if (task.result) {
+        const result = document.createElement('div');
+        result.className = 'markdown';
+        result.innerHTML = renderMarkdown(task.result);
+        details.append(result);
+      }
+      if (task.workspace) {
+        details.append(fileButton(t('bunnyFiles'), () => {
+          element('bunny-board').close();
+          openFiles(task.workspace);
+        }));
+      }
+      if (task.sessionId) {
+        details.append(fileButton(t('bunnyOpenTask'), async () => {
+          if (state.busy) return;
+          await refreshConversations();
+          const conversation = state.conversations.find((item) => item.id === task.sessionId);
+          if (conversation) {
+            element('bunny-board').close();
+            openConversation(conversation);
+          }
+        }));
+      }
+      article.append(details);
+    }
+    if (job.status === 'draft') {
+      article.append(fileButton(t('bunnyApprove'), () => void bunnyAction('approve', {
+        id: job.id, modelId: job.modelId, tasks: bunnyEdits.get(job.id),
+      })));
+    } else if (job.status === 'running') {
+      article.append(fileButton(t('bunnyStop'), () => void bunnyAction('stop', { id: job.id })));
+    } else if (!job.review && job.tasks.some((task) => task.result)) {
+      article.append(fileButton(t('bunnyReview'), () => void bunnyAction('review', {
+        id: job.id, modelId: job.modelId,
+      })));
+    }
+    if (job.status !== 'draft') bunnyEdits.delete(job.id);
+    board.append(article);
+  }
+}
+
+async function refreshBunny() {
+  clearTimeout(bunnyTimer);
+  if (!element('bunny-board').open) return;
+  try {
+    const { jobs } = await api('/__mc/api/v1/bunny');
+    if (!element('bunny-board').open) return;
+    const editing = document.activeElement?.matches('#bunny-jobs input, #bunny-jobs textarea');
+    if (!editing) renderBunnyJobs(jobs);
+    if (editing || jobs.some((job) => job.status === 'running')) bunnyTimer = setTimeout(refreshBunny, 2000);
+  } catch (error) {
+    element('bunny-status').textContent = t(error.message);
+  }
+}
+
+async function bunnyAction(action, data) {
+  if (bunnyBusy) return;
+  if (action === 'plan' && !state.modelId) {
+    element('bunny-status').textContent = t('noModels');
+    return;
+  }
+  bunnyBusy = true;
+  const status = element('bunny-status');
+  status.textContent = t({ plan: 'bunnyPlanning', approve: 'bunnyApproving', stop: 'bunnyStopping', review: 'bunnyReviewing' }[action]);
+  try {
+    await api('/__mc/api/v1/bunny', { method: 'POST', body: JSON.stringify({ action, ...data }) });
+    if (action === 'plan') element('bunny-objective').value = '';
+    status.textContent = '';
+    await refreshBunny();
+  } catch (error) {
+    status.textContent = t(error.message);
+  } finally {
+    bunnyBusy = false;
+  }
+}
+
+async function renameTask() {
+  const current = state.conversations.find((item) => item.id === state.sessionId);
+  if (!current) return;
+  const title = window.prompt(t('renameTask'), current.title)?.trim();
+  if (!title || title === current.title) return;
+  try {
+    await api('/__mc/api/v1/conversations', { method: 'PATCH', body: JSON.stringify({ id: current.id, title }) });
+    await refreshConversations();
+  } catch (error) {
+    toast(t(error.message));
+  }
+}
+
 function renderTaskList() {
+  const running = element('active-task-list');
+  running.replaceChildren();
+  for (const run of state.activeRuns) {
+    if (run.id === state.runId) continue;
+    const item = document.createElement('li');
+    const button = fileButton(run.prompt.replace(/\s+/g, ' ').slice(0, 60), () => void viewActiveRun(run), 'task active-run');
+    button.disabled = state.busy || state.uploading;
+    button.title = t('runningTasks');
+    item.append(button);
+    running.append(item);
+  }
   dom.taskList.innerHTML = '';
-  dom.tasksEmpty.hidden = state.conversations.length > 0;
-  for (const conversation of state.conversations) {
+  const search = element('task-search').value.trim().toLocaleLowerCase();
+  const tasks = state.conversations.filter((item) => (item.workspace ?? '') === state.workspace &&
+    item.title.toLocaleLowerCase().includes(search));
+  dom.tasksEmpty.hidden = tasks.length > 0;
+  dom.tasksEmpty.textContent = t(search ? 'noMatchingTasks' : 'tasksEmpty');
+  for (const conversation of tasks) {
     const item = document.createElement('li');
     const button = document.createElement('button');
     button.type = 'button';
+    button.disabled = state.busy;
     button.className = 'task';
     if (conversation.id === state.sessionId) button.classList.add('active');
     const title = document.createElement('span');
@@ -922,20 +1348,30 @@ function renderConversation(conversation) {
 }
 
 function openConversation(conversation) {
+  if (state.busy || state.uploading) return;
   state.sessionId = conversation.id;
-  dom.threadTitle.textContent = conversation.title || t('newTaskTitle');
+  state.workspace = conversation.workspace ?? '';
+  state.attachments = [];
+  dom.prompt.value = '';
+  autoGrow();
+  renderAttachments();
   renderConversation(conversation);
+  renderWorkspace();
   renderTaskList();
   closeSidebar();
 }
 
 function startNewTask() {
+  if (state.busy || state.uploading) return;
   state.sessionId = null;
   state.attachments = [];
   renderAttachments();
   dom.thread.innerHTML = '';
-  dom.threadTitle.textContent = t('newTaskTitle');
+  dom.prompt.value = '';
+  autoGrow();
+  renderWorkspace();
   renderTaskList();
+  closeSidebar();
   dom.prompt.focus();
 }
 
@@ -943,9 +1379,10 @@ async function refreshConversations() {
   try {
     const payload = await api('/__mc/api/v1/conversations');
     state.conversations = Array.isArray(payload?.conversations) ? payload.conversations : [];
-  } catch {
-    state.conversations = [];
+  } catch (error) {
+    toast(t(error.message));
   }
+  renderWorkspace();
   renderTaskList();
 }
 
@@ -953,9 +1390,123 @@ async function refreshConversations() {
 /* Chat                                                                */
 /* ------------------------------------------------------------------ */
 
+async function consumeTurn(response, turn) {
+  if (!response.ok || !response.body) {
+    let detail = 'HTTP ' + response.status;
+    try {
+      const payload = await response.json();
+      detail = payload?.error ?? detail;
+    } catch {
+      /* keep the status text */
+    }
+    throw new Error(detail);
+  }
+
+  state.runId = response.headers.get('X-MiniMax-Run-ID');
+  element('detach-run').hidden = !state.runId;
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let index;
+    while ((index = buffer.indexOf('\n\n')) >= 0) {
+      const raw = buffer.slice(0, index);
+      buffer = buffer.slice(index + 2);
+      const line = raw.split('\n').find((entry) => entry.startsWith('data: '));
+      if (!line) continue;
+      let event;
+      try {
+        event = JSON.parse(line.slice(6));
+      } catch {
+        continue;
+      }
+      if (event?.type === 'item.started' || event?.type === 'item.updated' || event?.type === 'item.completed') {
+        applyEvent(turn, event);
+        continue;
+      }
+      if (event?.type === 'turn.completed') {
+        finishTurn(turn, event);
+        continue;
+      }
+      if (event?.type === 'gateway.done') {
+        if (event.sessionId) state.sessionId = event.sessionId;
+        if (event.stopped) addNote(t('stop'));
+        continue;
+      }
+      if (event?.type === 'gateway.replay_truncated') addNote(t('replayTruncated'));
+      if (event?.type === 'gateway.error') addNote(t('sendFailed') + ': ' + t(event.code ?? ''));
+    }
+  }
+}
+
+async function refreshActiveRuns() {
+  clearTimeout(state.activePoll);
+  const { runs } = await api('/__mc/api/v1/runs');
+  const completed = state.activeRuns.some((prior) => !runs.some((run) => run.id === prior.id));
+  state.activeRuns = runs;
+  renderTaskList();
+  if (completed) await refreshConversations();
+  if (runs.length) {
+    state.activePoll = setTimeout(() => {
+      void refreshActiveRuns().catch((error) => toast(t(error.message)));
+    }, 3000);
+  }
+}
+
+async function restoreActiveRun() {
+  await refreshActiveRuns();
+  const current = state.activeRuns.at(-1);
+  if (current) await viewActiveRun(current);
+}
+
+async function finishRunView() {
+  const detached = state.detaching;
+  state.detaching = false;
+  state.busy = false;
+  state.abort = null;
+  state.runId = null;
+  element('detach-run').hidden = true;
+  setComposerState(false);
+  if (detached) startNewTask();
+  await Promise.all([
+    refreshActiveRuns().catch((error) => toast(t(error.message))),
+    refreshConversations(),
+  ]);
+  if (!element('workspace-files').hidden) void refreshFiles();
+}
+
+async function viewActiveRun(current) {
+  if (state.busy || state.uploading) return;
+  state.workspace = current.workspace;
+  const conversation = state.conversations.find((item) => item.id === current.sessionId);
+  if (conversation) openConversation(conversation);
+  else startNewTask();
+  state.busy = true;
+  state.runId = current.id;
+  state.abort = new AbortController();
+  setComposerState(true);
+  addUserMessage(current.prompt);
+  const turn = createTurn();
+  try {
+    const token = await ensureToken();
+    const response = await fetch(fileUrl('runs', 'id', current.id), {
+      headers: { Authorization: 'Bearer ' + token },
+      signal: state.abort.signal,
+    });
+    await consumeTurn(response, turn);
+  } catch (error) {
+    if (!state.detaching) addNote(t('sendFailed') + ': ' + t(error.message));
+  } finally {
+    await finishRunView();
+  }
+}
+
 async function sendTurn() {
   const prompt = dom.prompt.value.trim();
-  if (!prompt || state.busy) return;
+  if (!prompt || state.busy || state.uploading) return;
   if (state.models.length === 0) {
     toast(t('noModels'));
     return;
@@ -987,69 +1538,22 @@ async function sendTurn() {
         prompt,
         modelId: state.modelId,
         sessionId: state.sessionId ?? undefined,
+        workspace: state.workspace,
+        background: true,
         files: files.length ? files : undefined,
       }),
       signal: state.abort.signal,
     });
 
-    if (!response.ok || !response.body) {
-      let detail = 'HTTP ' + response.status;
-      try {
-        const payload = await response.json();
-        detail = payload?.error ?? detail;
-      } catch {
-        /* keep the status text */
-      }
-      throw new Error(detail);
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      let index;
-      while ((index = buffer.indexOf('\n\n')) >= 0) {
-        const raw = buffer.slice(0, index);
-        buffer = buffer.slice(index + 2);
-        const line = raw.split('\n').find((entry) => entry.startsWith('data: '));
-        if (!line) continue;
-        let event;
-        try {
-          event = JSON.parse(line.slice(6));
-        } catch {
-          continue;
-        }
-        if (event?.type === 'item.started' || event?.type === 'item.updated' || event?.type === 'item.completed') {
-          applyEvent(turn, event);
-          continue;
-        }
-        if (event?.type === 'turn.completed') {
-          finishTurn(turn, event);
-          continue;
-        }
-        if (event?.type === 'gateway.done') {
-          if (event.sessionId) state.sessionId = event.sessionId;
-          continue;
-        }
-        if (event?.type === 'gateway.error') {
-          addNote(t('sendFailed') + ': ' + (event.code ?? ''));
-        }
-      }
-    }
+    await consumeTurn(response, turn);
   } catch (error) {
     if (error?.name === 'AbortError') {
-      addNote(t('stop'));
+      if (!state.detaching) addNote(t('stop'));
     } else {
       addNote(t('sendFailed') + ': ' + String(error?.message ?? error));
     }
   } finally {
-    state.busy = false;
-    state.abort = null;
-    setComposerState(false);
-    await refreshConversations();
+    await finishRunView();
   }
 }
 
@@ -1058,6 +1562,11 @@ function setComposerState(busy) {
   dom.send.classList.toggle('stop', busy);
   dom.send.setAttribute('aria-label', busy ? t('stop') : t('send'));
   dom.prompt.disabled = busy;
+  dom.attach.disabled = busy;
+  dom.newTask.disabled = busy || state.uploading;
+  dom.send.disabled = state.uploading;
+  renderWorkspace();
+  renderTaskList();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1077,7 +1586,7 @@ function readAsBase64(file) {
   });
 }
 
-async function uploadAttachments(files) {
+async function uploadAttachments(files, directory, attach) {
   for (const file of files) {
     if (file.size > 10 * 1024 * 1024) {
       toast(t('attachTooLarge'));
@@ -1087,11 +1596,11 @@ async function uploadAttachments(files) {
       const contentBase64 = await readAsBase64(file);
       const stored = await api('/__mc/api/v1/files', {
         method: 'POST',
-        body: JSON.stringify({ name: file.name, contentBase64 }),
+        body: JSON.stringify({ name: file.name, contentBase64, directory }),
       });
-      if (stored?.path) state.attachments.push({ name: stored.name ?? file.name, path: stored.path });
-    } catch {
-      toast(t('attachFailed'));
+      if (attach && stored?.relativePath) attachWorkspaceFile({ name: stored.name, path: stored.relativePath });
+    } catch (error) {
+      toast(t(['file_exists', 'invalid_name'].includes(error.message) ? error.message : 'attachFailed'));
     }
   }
   renderAttachments();
@@ -1103,7 +1612,9 @@ async function uploadAttachments(files) {
 
 function autoGrow() {
   dom.prompt.style.height = 'auto';
-  dom.prompt.style.height = Math.min(dom.prompt.scrollHeight, 220) + 'px';
+  const height = dom.prompt.scrollHeight;
+  dom.prompt.style.height = Math.min(height, 220) + 'px';
+  dom.prompt.style.overflowY = height > 220 ? 'auto' : 'hidden';
 }
 
 function openSidebar() {
@@ -1241,12 +1752,13 @@ async function boot() {
   try {
     if (!loadStoredToken()) await requestToken(bridge);
     await refreshMe();
-    await Promise.all([refreshModels(), refreshSkills(), refreshConversations()]);
+    await Promise.all([refreshModels(), refreshSkills(), refreshConversations(), refreshFolders()]);
     await refreshUsage();
     watchPlatformLocale(bridge);
     dom.boot.hidden = true;
     dom.app.hidden = false;
     dom.prompt.focus();
+    void restoreActiveRun().catch((error) => toast(t(error.message)));
   } catch (error) {
     dom.bootText.textContent = t('sendFailed') + ': ' + String(error?.message ?? error);
     dom.bootRetry.hidden = false;
@@ -1266,10 +1778,17 @@ dom.prompt.addEventListener('keydown', (event) => {
   }
 });
 
+element('detach-run').addEventListener('click', () => {
+  if (!state.runId || !state.abort) return;
+  state.detaching = true;
+  state.abort.abort();
+});
 dom.send.addEventListener('click', (event) => {
   if (state.busy) {
-    state.abort?.abort();
     event.preventDefault();
+    if (!state.runId) state.abort?.abort();
+    else void api(fileUrl('runs', 'id', state.runId), { method: 'DELETE' })
+      .catch((error) => toast(t(error.message)));
   }
 });
 
@@ -1298,12 +1817,14 @@ dom.closeSettings.addEventListener('click', () => {
 });
 
 dom.clearData.addEventListener('click', async () => {
+  if (state.busy || state.uploading || !window.confirm(t('clearConfirm'))) return;
   await api('/__mc/api/v1/data/clear', { method: 'POST', body: '{}' });
   toast(t('cleared'));
-  state.sessionId = null;
+  state.workspace = '';
   state.conversations = [];
-  dom.thread.innerHTML = '';
-  renderTaskList();
+  startNewTask();
+  closeFiles();
+  await refreshFolders();
   await refreshUsage();
 });
 
@@ -1311,11 +1832,87 @@ dom.model.addEventListener('change', () => {
   state.modelId = dom.model.value;
 });
 
-dom.attach.addEventListener('click', () => dom.fileInput.click());
+function chooseFiles(uploadOnly) {
+  state.uploadOnly = uploadOnly;
+  dom.fileInput.click();
+}
+
+element('workbench-doc-close').addEventListener('click', () => element('workbench-doc').close());
+
+element('preview-close').addEventListener('click', () => element('file-preview').close());
+element('file-preview').addEventListener('close', () => {
+  previewRequest += 1;
+  element('preview-content').replaceChildren();
+});
+
+element('nav-bunny').addEventListener('click', () => {
+  closeSidebar();
+  const model = state.models.find((item) => item.id === state.modelId);
+  element('bunny-context').textContent = [state.workspace || t('rootFolder'), model?.name].filter(Boolean).join(' · ');
+  element('bunny-status').textContent = '';
+  element('bunny-board').showModal();
+  void refreshBunny();
+});
+element('bunny-close').addEventListener('click', () => element('bunny-board').close());
+element('bunny-board').addEventListener('close', () => clearTimeout(bunnyTimer));
+element('bunny-plan').addEventListener('submit', (event) => {
+  event.preventDefault();
+  void bunnyAction('plan', {
+    objective: element('bunny-objective').value, modelId: state.modelId, workspace: state.workspace,
+  });
+});
+
+element('task-search').addEventListener('input', renderTaskList);
+element('workspace-select').addEventListener('change', (event) => {
+  state.workspace = event.target.value;
+  startNewTask();
+  if (!element('workspace-files').hidden) openFiles();
+});
+element('rename-task').addEventListener('click', () => void renameTask());
+element('browse-files').addEventListener('click', () => openFiles());
+element('toggle-files').addEventListener('click', () => {
+  if (element('workspace-files').hidden) openFiles();
+  else closeFiles();
+});
+element('close-files').addEventListener('click', closeFiles);
+element('refresh-files').addEventListener('click', () => void refreshFiles());
+element('upload-files').addEventListener('click', () => chooseFiles(true));
+element('use-folder').addEventListener('click', () => {
+  if (state.busy || state.uploading) return;
+  state.workspace = state.directory;
+  startNewTask();
+});
+element('new-folder').addEventListener('click', async () => {
+  const name = window.prompt(t('folderName'))?.trim();
+  if (!name) return;
+  try {
+    const directory = state.directory;
+    await api('/__mc/api/v1/folders', { method: 'POST', body: JSON.stringify({ name, directory }) });
+    await refreshFolders();
+    await refreshFiles(directory);
+  } catch (error) {
+    toast(t(error.message));
+  }
+});
+dom.attach.addEventListener('click', () => chooseFiles(false));
 dom.fileInput.addEventListener('change', async () => {
   const files = [...(dom.fileInput.files ?? [])];
   dom.fileInput.value = '';
-  await uploadAttachments(files);
+  if (state.uploading || files.length === 0) return;
+  const uploadOnly = state.uploadOnly;
+  state.uploading = true;
+  dom.send.disabled = true;
+  dom.newTask.disabled = true;
+  renderWorkspace();
+  try {
+    await uploadAttachments(files, uploadOnly ? state.directory : state.workspace, !uploadOnly);
+    if (!element('workspace-files').hidden) await refreshFiles();
+  } finally {
+    state.uploading = false;
+    dom.send.disabled = false;
+    dom.newTask.disabled = state.busy;
+    renderWorkspace();
+  }
 });
 
 dom.permToggle.addEventListener('click', (event) => {

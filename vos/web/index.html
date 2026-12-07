@@ -27,15 +27,22 @@
         </button>
 
         <nav class="side-nav">
+          <button class="side-item" id="nav-bunny" type="button" data-text="bunnyTitle"></button>
           <button class="side-item" id="nav-skills" type="button">
             <span class="glyph" aria-hidden="true">◈</span>
-            <span id="nav-skills-label">插件 · 技能</span>
+            <span id="nav-skills-label">内置技能</span>
             <span class="badge" id="skills-count"></span>
           </button>
         </nav>
 
+        <div class="workspace-controls">
+          <label data-text="workspace" for="workspace-select"></label>
+          <select id="workspace-select"></select>
+          <input id="task-search" type="search" data-placeholder="searchTasks">
+        </div>
         <section class="side-section">
           <h3 class="side-title" id="tasks-title">最近任务</h3>
+          <ul class="task-list" id="active-task-list" aria-live="polite"></ul>
           <ul class="task-list" id="task-list"></ul>
           <p class="side-empty" id="tasks-empty" hidden></p>
         </section>
@@ -54,25 +61,27 @@
           <button class="icon-button nav-toggle" id="nav-toggle" type="button" aria-label="">☰</button>
           <h1 class="thread-title" id="thread-title">新任务</h1>
           <div class="topbar-right">
-            <div class="model-pill">
-              <select id="model" class="model" aria-label="模型"></select>
-            </div>
+            <button class="chip" id="detach-run" type="button" data-text="detachRun" hidden></button>
+            <button class="chip" id="rename-task" type="button" data-text="renameTask" hidden></button>
+            <button class="chip" id="toggle-files" type="button" data-text="workspaceFiles" aria-controls="workspace-files" aria-expanded="false"></button>
           </div>
         </header>
 
+        <div class="welcome" id="welcome">
+          <h2 data-text="welcomeTitle"></h2>
+          <p data-text="welcomeHint"></p>
+          <button class="chip" id="browse-files" type="button" data-text="browseFiles"></button>
+        </div>
         <div id="thread" class="thread" aria-live="polite"></div>
 
         <div class="composer-wrap">
           <form id="composer" class="composer">
-            <textarea
-              id="prompt"
-              class="prompt"
-              rows="1"
-              placeholder="给 MiniMax Code 发送消息…"
-              required
-            ></textarea>
+            <textarea id="prompt" class="prompt" rows="1" placeholder="给 MiniMax Code 发送消息…" required></textarea>
             <div class="composer-bar">
               <div class="composer-left">
+                <div class="model-pill">
+                  <select id="model" class="model" aria-label="模型"></select>
+                </div>
                 <button class="chip" id="attach" type="button" aria-label="添加附件">
                   <span class="glyph" aria-hidden="true">＋</span>
                 </button>
@@ -94,7 +103,55 @@
           </div>
         </div>
       </main>
+      <aside class="workspace-files" id="workspace-files" hidden>
+        <header>
+          <h2 data-text="workspaceFiles"></h2>
+          <button class="icon-button" id="close-files" type="button" data-label="closeFiles">×</button>
+        </header>
+        <nav id="file-path" class="file-path"></nav>
+        <div class="file-actions">
+          <button class="chip" id="upload-files" type="button" data-text="uploadFiles"></button>
+          <button class="chip" id="new-folder" type="button" data-text="newFolder"></button>
+          <button class="chip" id="refresh-files" type="button" data-text="refreshFiles"></button>
+          <button class="chip" id="use-folder" type="button" data-text="useFolder" hidden></button>
+        </div>
+        <p id="file-status" class="file-status" role="status"></p>
+        <ul class="file-list" id="file-list"></ul>
+      </aside>
     </div>
+
+    <dialog class="file-preview" id="workbench-doc">
+      <header class="drawer-head">
+        <h2 data-text="workbenchDocs"></h2>
+        <button class="icon-button" id="workbench-doc-close" type="button" data-label="close">×</button>
+      </header>
+      <div id="workbench-doc-content" class="md"></div>
+    </dialog>
+
+    <dialog class="file-preview" id="file-preview">
+      <header class="drawer-head">
+        <h2 id="preview-title"></h2>
+        <button class="icon-button" id="preview-close" type="button" data-label="close">×</button>
+      </header>
+      <div id="preview-content"></div>
+    </dialog>
+
+    <dialog class="bunny-board" id="bunny-board">
+      <header class="drawer-head">
+        <h2 data-text="bunnyTitle"></h2>
+        <button class="icon-button" id="bunny-close" type="button" data-label="close">×</button>
+      </header>
+      <div class="bunny-body">
+        <form id="bunny-plan" class="bunny-form">
+          <label for="bunny-objective" data-text="bunnyObjective"></label>
+          <p id="bunny-context"></p>
+          <textarea id="bunny-objective" required maxlength="4000" rows="3"></textarea>
+          <button type="submit" class="chip" data-text="bunnyPlan"></button>
+        </form>
+        <p id="bunny-status" role="status"></p>
+        <div id="bunny-jobs"></div>
+      </div>
+    </dialog>
 
     <aside id="settings" class="drawer" hidden>
       <div class="drawer-head">
@@ -125,7 +182,7 @@
 
     <aside id="skills" class="drawer" hidden>
       <div class="drawer-head">
-        <h2 id="skills-title">插件 · 技能</h2>
+        <h2 id="skills-title">内置技能</h2>
         <button class="icon-button" id="close-skills" type="button" aria-label="关闭">×</button>
       </div>
       <div class="drawer-body">
