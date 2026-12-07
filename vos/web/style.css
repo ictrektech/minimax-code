@@ -26,6 +26,11 @@
 
 * { box-sizing: border-box; }
 
+/* The hidden attribute must win over every layout rule below. Without this,
+   a class that sets display:flex keeps a [hidden] element on screen: the boot
+   overlay would cover the whole application forever. */
+[hidden] { display: none !important; }
+
 html, body {
   height: 100%;
   margin: 0;
