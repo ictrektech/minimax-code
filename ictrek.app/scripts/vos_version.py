@@ -62,8 +62,10 @@ def major_of(version):
 
 def next_version(current, upstream):
     """Compute the next VOS version after `current` for a new `upstream`."""
-    if re.fullmatch(UPSTREAM_PATTERN, current):
+    if not re.search(r"-vos\.\d{2}$", current):
         # A bare upstream version carries no revision yet; open the series.
+        # The upstream pattern also matches a VOS version, so the revision
+        # suffix is what tells the two apart.
         return f"{upstream}-vos.01"
     prefix, revision = split_version(current)
     if major_of(prefix) != major_of(upstream):
